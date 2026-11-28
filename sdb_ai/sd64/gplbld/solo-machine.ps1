@@ -253,9 +253,11 @@ if ($refuse.Count -gt 0) {
 }
 
 # ---- the sshd_config block -------------------------------------------------
+# 28 Nov 26 - RELEASE_1.1 399.  Program Files first, as solo-sshd.ps1's Find-Sshd: with both the Windows
+# capability and the OpenSSH MSI here, the MSI's copy is the one SD ships and keeps.
 function Find-Sshd {
-    foreach ($p in @((Join-Path $env:SystemRoot 'System32\OpenSSH\sshd.exe'),
-                     (Join-Path $env:ProgramFiles 'OpenSSH\sshd.exe'))) {
+    foreach ($p in @((Join-Path $env:ProgramFiles 'OpenSSH\sshd.exe'),
+                     (Join-Path $env:SystemRoot 'System32\OpenSSH\sshd.exe'))) {
         if (Test-Path -LiteralPath $p) { return $p }
     }
     return ''

@@ -1,6 +1,19 @@
-WS2.0-0 - SD Core Solo for Windows, in progress
--------------
-Changes since WS1.1-3.  NOTHING IN THIS SECTION HAS BEEN RELEASED.  (This section was WS1.2-0 until 10 Nov 26: the next release
+After WS2.0-0 - SD Core Solo for Windows, in progress
+----------------------------------------------------
+Changes since WS2.0-0.  NOTHING IN THIS SECTION HAS BEEN RELEASED.
+
+28 Nov 26  SOLO USES THE OPENSSH SERVER FROM MICROSOFT'S INSTALLER WHEN THE WINDOWS FEATURE IS ALSO THERE.
+
+             What        - When the Windows feature "OpenSSH Server" and the OpenSSH server from Microsoft's OpenSSH
+                           installer (the one Solo's installer offers) are both on the computer, Solo's own ssh server
+                           is set up from the installer's copy.  A computer with only one of them is unchanged.
+             Why         - A Windows update can add the Windows feature beside that server, and removing the feature
+                           would take away the program Solo's ssh server runs.
+
+
+WS2.0-0 - SD Core Solo for Windows, released 23 November 2026
+-------------------------------------------------------------
+Changes since WS1.1-3.  (This section was WS1.2-0 until 10 Nov 26: the next release
 of both Windows products is 2.0-0, as all four SD Core versions will be.)
 
 22 Nov 26  SD NAMES ITSELF "SD CORE SOLO FOR WINDOWS" EVERYWHERE YOU SEE ITS NAME.

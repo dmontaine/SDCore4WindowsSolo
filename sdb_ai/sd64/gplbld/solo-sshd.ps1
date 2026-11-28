@@ -155,17 +155,21 @@ function Get-OsUser {
     return $name.ToLower()
 }
 
+# 28 Nov 26 - RELEASE_1.1 399.  PROGRAM FILES FIRST.  Windows Update can complete the Windows capability
+# (System32\OpenSSH) on a machine whose server is the OpenSSH MSI's (Program Files\OpenSSH): ACEVM,
+# KB5132061.  The MSI's copy is the one SD ships and keeps; the capability's goes when it is removed, and
+# Solo's own sshd would then point at a file that is gone.  A machine with only one copy is unchanged.
 function Find-Sshd {
-    foreach ($p in @((Join-Path $env:SystemRoot 'System32\OpenSSH\sshd.exe'),
-                     (Join-Path $env:ProgramFiles 'OpenSSH\sshd.exe'))) {
+    foreach ($p in @((Join-Path $env:ProgramFiles 'OpenSSH\sshd.exe'),
+                     (Join-Path $env:SystemRoot 'System32\OpenSSH\sshd.exe'))) {
         if (Test-Path -LiteralPath $p) { return $p }
     }
     return ''
 }
 
 function Find-Keygen {
-    foreach ($p in @((Join-Path $env:SystemRoot 'System32\OpenSSH\ssh-keygen.exe'),
-                     (Join-Path $env:ProgramFiles 'OpenSSH\ssh-keygen.exe'))) {
+    foreach ($p in @((Join-Path $env:ProgramFiles 'OpenSSH\ssh-keygen.exe'),
+                     (Join-Path $env:SystemRoot 'System32\OpenSSH\ssh-keygen.exe'))) {
         if (Test-Path -LiteralPath $p) { return $p }
     }
     return ''
