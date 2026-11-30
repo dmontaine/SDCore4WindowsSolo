@@ -46,6 +46,7 @@
 *              Windows texts about the firewall rule stay.  Linux's sdsys login view (view 6) is not here: Windows Solo has no sdsys user.
 * 22 Nov 26 SD Core Solo - from Linux Solo eac819a (S.300, RELEASE_1.1 380): the status line shows the verb's last message whole ($tk_capt; Solo
 *              has no local.sdsys, so nothing is skipped).
+* 29 Nov 26 Windows port - from Linux Solo ebfbf2f (S.314): the owner, "drop the typed names" - opening the API or the ssh door runs on Run in its box; the word open is not typed.
 * END-HISTORY
 *
 * START-DESCRIPTION:
@@ -58,7 +59,7 @@
 *   A full-screen page, in the toolkit's frame (140 columns by 43 lines at least), of five views, chosen with the keys 1 to 5:
 *     1  the doors     REMOTE.API and REMOTE.SSH with no keyword, which report what the machine says (sd.conf's APIPORT and the firewall rules read back, not an intention): the list
 *                      is their words.  A changes the API (ON, LOCAL or OFF): after its box the terminal is given to REMOTE.API, which asks whether to restart SD when the listener
-*                      moves to or from OFF.  S changes ssh (ON or OFF) through the routine.  ON lets other computers in, so either box wants the word OPEN typed.
+*                      moves to or from OFF.  S changes ssh (ON or OFF) through the routine.  ON lets other computers in, and either box says so.
 *     2  routes        every USER account with the doors it has (ssh, api, files, files-write, files-admin) and the NET gate, and in words how that account can be reached.  It only
 *                      shows: the switches are TOOL.GATES's.
 *     3  servers       the SDNet servers of the servers file (!netdefs): name, host:port, the remote account and the mode, the pin shortened, the local accounts that may use it.  X deletes
@@ -467,7 +468,7 @@ draw.detail:
          lines<-1> = 'Each door is off, local or open. OFF: no listener (the API: SD opens no socket; ssh: its server is stopped). LOCAL: only this computer can connect (the API listens on 127.0.0.1 only, ssh on 127.0.0.1 and ::1 only, and the firewall lets only this computer in). OPEN: other computers on the network may connect. The API is port 4249; ssh is the ssh server of SD itself, port 4251.'
          lines<-1> = 'A and S offer off, local or open in a list that starts on off. A change is made by the doors helper the installer set up, after the verb asks for the administrator password again; A and S give the terminal to REMOTE.API or REMOTE.SSH for that. ssh that was never set up is set up by LOCAL or OPEN.'
          lines<-1> = 'SD opens or closes the API socket only when it starts, so an API change to or from OFF takes effect at the next sd-solo -stop and -start (or the next boot). The firewall part and every ssh change take effect at once.'
-         lines<-1> = 'What is shown above is what is installed, read back from sd.conf, the configuration of the ssh server, the firewall rules and the ssh task, not what this page meant. OPEN lets other computers reach this one, so its box wants the word open typed (in either case).'
+         lines<-1> = 'What is shown above is what is installed, read back from sd.conf, the configuration of the ssh server, the firewall rules and the ssh task, not what this page meant. OPEN lets other computers reach this one; its box says so.'
       case view = 2
          lines<-1> = 'A user account is reached by a door only if its Windows user is in the Windows group of that door: sdssh for ssh, sdapi for the whole API, sdfiles for the files-only route (sdfileswrite and sdfilesadmin add what it may do).'
          lines<-1> = 'When sdapi and sdfiles are both held, the API wins. NET is the register switch that lets the account open a file on another SD server. The switches are changed on TOOL.GATES (or modify.account), not here.'
@@ -633,9 +634,9 @@ plain.word:
    next pi
    return
 
-* sent and el are the sentence and its explanation, typed is null or the word to type; the box is shown, the command run when Run was chosen, everything read again, and the verb's words shown
+* sent and el are the sentence and its explanation; the box is shown (Run is the one step, S.314), the command run when Run was chosen, everything read again, and the verb's words shown
 confirm.and.run:
-   call $tk_confirm(sent, el, typed, res, cmsg)
+   call $tk_confirm(sent, el, '', res, cmsg)
    if res = 'run' then
       msg = sysmsg(15172)                                       ;* Making the change (a few seconds)...  18 Nov 26, Linux 10767826 (14172 + 1000)
       call $tk_frame(ctx, keys, panes<view>, msg)
@@ -656,7 +657,7 @@ confirm.and.run:
 
 * The same box, then the terminal is given to the verb (SET.SERVER's CONNECT step shows a key and asks whether to trust it) and the screen is taken again after it
 confirm.and.hand.over:
-   call $tk_confirm(sent, el, typed, res, cmsg)
+   call $tk_confirm(sent, el, '', res, cmsg)
    if res # 'run' then
       msg = cmsg
       return
@@ -690,7 +691,7 @@ do.api:
 
 * In: door.verb, door.name, door.what, door.port.  The word is chosen from a list (open, local, off; it starts on off, the tightest: SD Core's S.244 (1),
 * carried from Linux Solo 10fcf2f 15 Nov 26), the command shown in its box, and after Run the terminal is given to the verb, which asks for the
-* administrator password again and hands the change to the doors helper; open wants the word open typed (taken in either case).  (SOLO 62.)
+* administrator password again and hands the change to the doors helper (Run is the one step, S.314).  (SOLO 62.)
 do.door:
    dw = 'open' : @vm : 'local' : @vm : 'off'
    screen pick 'open  - other computers may connect' : @vm : 'local - only this computer' : @vm : 'off   - no listener at all' title door.name : ' (' : upcase(door.verb) : ')' default 3 returning pk else pk = 0
@@ -700,11 +701,9 @@ do.door:
    end
    aw = dw<1, pk>
    sent = door.verb : ' ' : aw
-   typed = ''
    el = ''
    begin case
       case aw = 'open'
-         typed = 'open'
          el<-1> = 'SD listens on port ' : door.port : ' on EVERY address and the firewall rule lets other computers on the network connect to ' : door.what : ' of this computer.'
       case aw = 'local'
 *        17 Nov 26 (audit P-4455): the API listener binds 127.0.0.1 for local (APILOCAL, c838ece3), as Linux Solo's LOCAL.
@@ -740,7 +739,6 @@ do.delete:
       return
    end
    sent = 'delete.server ' : word
-   typed = ''
    el = ''
    el<-1> = 'The definition of ' : word : ' (' : d<1, 2> : ':' : d<1, 3> : ') is removed from the servers file. No account can open its files after this.'
    el<-1> = 'The verb does not ask; this box is the question. set.server makes the definition again, but its pin must be typed or confirmed again.'
@@ -850,7 +848,6 @@ do.new:
    call $tk_form('close', ctx, '', '', '')
    sent = 'set.server ' : s.name : ' ' : s.host : ' ' : s.port : ' ' : s.acc : ' ' : s.pin : ' ' : s.mode
    if s.accts # '' then sent := ' accounts ' : s.accts
-   typed = ''
    el = ''
    el<-1> = 'The server ' : s.name : ' at ' : s.host : ':' : s.port : ' is defined, entered as account ' : s.acc : ', ' : s.mode : '. An existing definition of that name is replaced after the verb asks.'
    if s.pin = 'connect' then

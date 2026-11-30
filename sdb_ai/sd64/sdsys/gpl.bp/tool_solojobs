@@ -21,6 +21,7 @@
 *               hand-over folder is made with OSPATH and taken only when SD_FILE_PRIVATE says it is this Windows user's alone (Linux: umask 077,
 *               mkdir, chmod 700), and the file is removed with DELETESEQ; the messages are Windows Solo's (15948, 15942, 15045, 12826).
 * 22 Nov 26 SD Core Solo - from Linux Solo eac819a (S.300, RELEASE_1.1 380): the status line shows the verb's last message whole ($tk_capt).
+* 29 Nov 26 Windows port - from Linux Solo ebfbf2f (S.314): the owner, "drop the typed names" - D deletes a job on Run in its box; the job's name is not typed.
 * END-HISTORY
 *
 * START-DESCRIPTION:
@@ -29,8 +30,8 @@
 *
 *   For every session of the account (the jobs are the person's own).  A full-screen page, in the toolkit's frame (140 columns by 43 lines at least), with one box:
 *   the jobs SET.JOB lists - each one's name, schedule, command, when it runs next and how its last run ended - and whether jobs are on (SET.JOBS.ACCESS, the
-*   administrator's switch; off as delivered, and then nothing can be made or run).  N makes a job, C changes the selected one's schedule or command, D deletes it (its
-*   name is typed in the box) and R starts it now.
+*   administrator's switch; off as delivered, and then nothing can be made or run).  N makes a job, C changes the selected one's schedule or command, D deletes it (after
+*   its box) and R starts it now.
 *
 *   N AND C ASK FOR THE ACCOUNT PASSWORD in the form's masked field, every time.  A job's command may hold spaces and quotes, which no $tk_run word can carry, so the
 *   page writes the action, the name, the schedule, the command and the password to its hand-over file (@sdsys/$jobsho/req, a folder of the Windows user's alone) and runs
@@ -620,7 +621,7 @@ hand.over:
    if ho.err # '' then deleteseq hf else null
    return
 
-* D: the name is typed in the box
+* D: Run in the box is the one step (S.314)
 job.delete:
    if jn = 0 then
       msg = 'there is no job to delete'
@@ -638,8 +639,8 @@ job.delete:
    gosub sched.words
    el = ''
    el<-1> = 'The job ' : fname : ' stops: its definition is removed, so the job clock runs it no more.  It ran ' : jcmd<ji> : ' ' : sw : '.'
-   el<-1> = 'A run already going finishes.  Type the name of the job to delete it.'
-   call $tk_confirm(sent, el, fname, res, cmsg)
+   el<-1> = 'A run already going finishes.'
+   call $tk_confirm(sent, el, '', res, cmsg)
    if res = 'run' then
       gosub run.sent
       gosub read.jobs

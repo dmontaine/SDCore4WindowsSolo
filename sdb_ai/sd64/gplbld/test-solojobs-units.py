@@ -26,7 +26,7 @@ WHAT IT HOLDS:
       and EXECUTEs the definition's command with the return code zeroed first
   J9  the installer's elevated step registers the clock on Install and Upgrade (an older install's per-job tasks removed first), after the doors
       helper, and takes every job task away FIRST on Remove; SET.JOB writes only the definition (no task, no helper)
-  J10 the page runs SET.JOB and nothing else, through $tk_run after a box answered Run; N and C have a masked password field; D asks for the name
+  J10 the page runs SET.JOB and nothing else, through $tk_run after a box answered Run; N and C have a masked password field; D deletes on Run in its box, no name typed (29 Nov 26, S.314)
   J11 the uninstaller's Keep keeps $jobs, and the installer's reload copies it back
   J12 the messages the programs cite exist, and the VOC records name the programs
   J13 the doors helper takes no job request (SYSTEM cannot make a job's task), and solo-machine.ps1 has no -Action Job
@@ -283,10 +283,12 @@ def checks(raw):
        and "helper.req" not in jb and "doors.request" not in jb and "Register-ScheduledTask" not in jb)
 
     # J10
-    ck("J10", "the page runs set.job alone, through $tk_run after a confirm box answered Run; the password field is masked (kind 1); D asks for the name typed",
+    # 29 Nov 26 Windows port - from Linux Solo ebfbf2f (S.314, the owner: "drop the typed names"): D's box asked for the job's name; Run in it is now the one step
+    ck("J10", "the page runs set.job alone, through $tk_run after a confirm box answered Run; the password field is masked (kind 1); D deletes on Run in its box, with no name typed and no text telling the person to type one (S.314)",
        "allow = 'set.job'" in pg and pg.count("allow = ") == 1 and pg.count("call $tk_run(") == 2 and "call $tk_run(allow, 'set.job', jout, jst, jrerr)" in pg
        and "spec<-1> = 'pw' : @vm : 'Account password' : @vm : 34 : @vm : 64 : @vm : 1" in pg
-       and "call $tk_confirm(sent, el, fname, res, cmsg)" in block(pg, "job.delete")
+       and "call $tk_confirm(sent, el, '', res, cmsg)" in block(pg, "job.delete") and "Type the name" not in block(pg, "job.delete")
+       and all(a.strip() == "''" for a in re.findall(r"call \$tk_confirm\([^,]*,[^,]*,([^,]*),", pg))
        and block(pg, "job.confirm").find("call $tk_confirm(sent, el, '', res, cmsg)") < block(pg, "job.confirm").find("gosub hand.over")
        and not re.search(r"^\s*(?:execute|perform|chain|os\.execute|write[uv]?|delete[uv]?)\b", pg, re.M))
 
@@ -399,6 +401,9 @@ MUTANTS = [
     ("an upgrade keeps the old per-job tasks", "J9", sub("machine", "    foreach ($t in $old) { $null = Remove-JobTask $t.TaskName.Substring($JobPrefix.Length) }\n", "")),
     ("the page may run another command", "J10", sub("page", "allow = 'set.job'", "allow = 'set.job sh'")),
     ("the password is shown as typed", "J10", sub("page", "@vm : 'Account password' : @vm : 34 : @vm : 64 : @vm : 1", "@vm : 'Account password' : @vm : 34 : @vm : 64 : @vm : ''")),
+    # 29 Nov 26 (S.314): mutants that bring the typed name back to D
+    ("D asks for the job's name typed again", "J10", sub("page", "   el<-1> = 'A run already going finishes.'\n   call $tk_confirm(sent, el, '', res, cmsg)", "   el<-1> = 'A run already going finishes.'\n   call $tk_confirm(sent, el, fname, res, cmsg)")),
+    ("D tells the person to type the name again", "J10", sub("page", "   el<-1> = 'A run already going finishes.'\n", "   el<-1> = 'A run already going finishes.  Type the name of the job to delete it.'\n")),
     ("Keep drops $jobs", "J11", sub("iss", "voc_removed.saved|$jobs|accounts|solo.policy|pdf|'", "voc_removed.saved|accounts|solo.policy|pdf|'")),
     ("the reload does not copy $jobs", "J11", sub("setup", "@{ Rel = 'sdsys\\$jobs';", "@{ Rel = 'sdsys\\$jobz';")),
     # 20 Nov 26 - RELEASE_1.1 367

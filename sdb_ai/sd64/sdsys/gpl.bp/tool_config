@@ -41,6 +41,7 @@
 * 22 Nov 26 SD Core Solo - from Linux Solo eac819a (S.300, RELEASE_1.1 380): the status line shows the verb's last message whole ($tk_capt).
 * 22 Nov 26 SD Core Solo - from Linux Solo ab3fab0 (S.301, RELEASE_1.1 390): the restart box only when the file and the running SD then differ;
 *               (S.305's defect, RELEASE_1.1 389): the body clear stops above the AI line.  As SD Core for Windows.
+* 29 Nov 26 Windows port - from Linux Solo ebfbf2f (S.314): the confirm call passes no name (it asked none; the routine no longer takes one).
 * END-HISTORY
 *
 * START-DESCRIPTION:
@@ -847,7 +848,6 @@ change.param:
       return
    end
    sent = 'set.config ' : downcase(k) : ' ' : nv
-   typed = ''
    el = ''
    el<-1> = 'Sets ' : k : ' to ' : nv : ' in ' : conf.path : ' (now ' : old.f : '; the default is ' : (if pdef<i> = '' then 'none' else pdef<i>) : '). The line is replaced where it is, every other line is kept, and the file as it is now is kept beside it as sd.conf.bak.'
 *  17 Nov 26 (audit P-4334): set.config changes the file SD_CONFIG names, as Linux Solo's does, so the note that it did not is gone.
@@ -857,7 +857,7 @@ change.param:
       el<-1> = 'Sessions started after this read the new value. This session, and any that are already running, keep ' : fo : '.'
    end
    el<-1> = 'The verb makes the change and writes one line to the audit trail.'
-   call $tk_confirm(sent, el, typed, res, cmsg)
+   call $tk_confirm(sent, el, '', res, cmsg)
    if res # 'run' then
       msg = cmsg
       return

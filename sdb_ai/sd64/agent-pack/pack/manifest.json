@@ -1,5 +1,5 @@
 {
- "chunk_count": 4212,
+ "chunk_count": 4210,
  "development": "the changelog's open section ('After <release> - in progress') is part of this tree",
  "gaps": {
   "basic_names_without_a_docs_syntax_line": []
@@ -79,8 +79,8 @@
    "sha256": "3f9abf64d68379254aa72974f6434e7d9f4756562eb1d313666e7df0d205d5af"
   },
   "message": {
-   "chunks": 2967,
-   "sha256": "7c80738aaf8f3b3eab7944b671cffab1ff672c6ce15d05d5c7060ba6526c5dcc"
+   "chunks": 2965,
+   "sha256": "c514c3b4cf6cb56d401a9e48e140d011a5affa73826369e721a9434053279a97"
   },
   "sys.keys": {
    "chunks": 41,
@@ -88,7 +88,7 @@
   },
   "sys.param": {
    "chunks": 60,
-   "sha256": "e9a04f9d0c96e4c61da607d4b2e5b508183594cb0c263031c03c7821eeeba32c"
+   "sha256": "d0391fc08e139f04a5f138f3380a825b2858b2e74d1be81f7adbade7c3395868"
   },
   "sys.releases": {
    "chunks": 1,
@@ -100,7 +100,7 @@
   },
   "tcl.verb": {
    "chunks": 213,
-   "sha256": "aace0234bc65b9983f539ae0e76b78553e1cc46d4d7875de804b455d8e1f3cfe"
+   "sha256": "eb382754e29db9791f338d85b3264d1534c5a7f5879e4e47d124fcd0a0157e60"
   },
   "tcl.verb+keyword": {
    "chunks": 4,
@@ -142,7 +142,7 @@
    "words": 627
   },
   "index.json": {
-   "sha256": "dbfd25e0805599c98765067fb40caeeb6bab86fb754f37bd32f54524a8f44dfe"
+   "sha256": "74c74e4f7f4ec1ddfb76b0b1a651c0cb89664252ee81d0e9c220d1235d63b9ea"
   },
   "reference/basic-functions.md": {
    "chunks": 267,
@@ -165,9 +165,9 @@
    "words": 5622
   },
   "reference/messages.md": {
-   "chunks": 2967,
-   "sha256": "52826d24f9b24f23179319ab29395392e63894a4cc1dcaf550e5281ac49e1dd1",
-   "words": 38701
+   "chunks": 2965,
+   "sha256": "789a5bc3c4a8dc6a0135afbc0e18f73c35e24b9343ea872f9e83375cae05ad01",
+   "words": 38677
   },
   "reference/system-keys.md": {
    "chunks": 41,
@@ -176,7 +176,7 @@
   },
   "reference/system.md": {
    "chunks": 61,
-   "sha256": "c98ce8bccb007344ca166934c2245f0b2722c951753aa81cec91cd7135914fe2",
+   "sha256": "a50dc05c708b54573b09e7b96b71669f94b539e3912a9fd2a806ded906da4f96",
    "words": 1200
   },
   "reference/tcl-keywords.md": {
@@ -186,8 +186,8 @@
   },
   "reference/tcl-verbs.md": {
    "chunks": 217,
-   "sha256": "fb2588730f909c29f7d26550125b0fe16839f2dedcb7a82e85376d9540af9056",
-   "words": 10030
+   "sha256": "945c7014fe759aed426ad8eabdea3ad4ec28d53ab2e7079b98dc18222f44e838",
+   "words": 10023
   },
   "reference/voc.md": {
    "chunks": 12,

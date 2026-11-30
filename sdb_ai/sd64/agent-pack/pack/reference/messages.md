@@ -7255,15 +7255,6 @@ the account register could not be opened
 
 cited by: `tk_gates`
 
-### msg:12815
-> kind=message tier=reference since=- src=sdsys/messages/12815:1#007ef519
-
-```
-nothing was run: what was typed is not %1
-```
-
-cited by: `tk_confirm`
-
 ### msg:12816
 > kind=message tier=reference since=- src=sdsys/messages/12816:1#d52a820a
 
@@ -7278,15 +7269,6 @@ cited by: `tk_confirm`
 
 ```
 Run this command?
-```
-
-cited by: `tk_confirm`
-
-### msg:12818
-> kind=message tier=reference since=- src=sdsys/messages/12818:1#09708d8f
-
-```
-type %1 to run it
 ```
 
 cited by: `tk_confirm`

@@ -13,6 +13,7 @@
 * 23 Oct 26 dm  New.
 * 11 Nov 26 dm  S.176 carried: F6 and Shift-F6 (or Left and Right) change box, as on every page; Tab and Shift-Tab no longer do.  The key row, the opening line and
 *               the help lines say F6.
+* 29 Nov 26 Windows port - from Linux Solo ebfbf2f (S.314): the owner, "drop the typed names" - allowing a program runs on Run in its box; the program's name is not typed.
 * END-HISTORY
 *
 * START-DESCRIPTION:
@@ -29,7 +30,7 @@
 *   box), F5 reads the machine again, F1 or ? or a click on a [?] explains the box, Ctrl-Q leaves.
 *
 *   THE PAGE WRITES NOTHING ITSELF.  Every change is SET.VIEWER add | remove pdf name, shown with its effect in a box answered Run or Cancel (Cancel is what Enter
-*   chooses) and run by $tk_run.  ALLOWING a program asks for its name to be typed, as turning on any switch that reaches beyond SD does.  A program that is on the
+*   chooses) and run by $tk_run; Run in that box is the one step (S.314: no name is typed).  A program that is on the
 *   list under a path App Paths does not give for its name is shown, and is removed at the prompt (SET.VIEWER REMOVE pdf "full path"), because the commands this page
 *   may run carry no slash.
 *
@@ -211,7 +212,7 @@ wrap.lines:
 
 draw.help:
    screen text 'Up and Down move.  F6 changes box.  Enter allows or stops allowing.  F1 or ? explains the box.' at 3,33 width 134
-   screen text 'Each change is shown as its command; you answer Run or Cancel.  Allowing a program asks for its name to be typed.' at 3,34 width 134
+   screen text 'Each change is shown as its command; you answer Run or Cancel.' at 3,34 width 134
    screen text 'F5 reads the machine again.  Ctrl-Q leaves.' at 3,35 width 134
    return
 
@@ -318,17 +319,15 @@ change:
    end
    sent = 'set.viewer ' : (if on.now then 'remove' else 'add') : ' pdf ' : pname
    el = ''
-   typed = ''
    if on.now then
       el<-1> = 'pdf will no longer start ' : ppath : '.'
       el<-1> = 'The documents stay where they are; with no viewer allowed, pdf says that none has been allowed.'
    end else
       el<-1> = 'pdf will start ' : ppath : ' even when the account has no os.execute switch on, to show a document of the pdf directory.'
       el<-1> = 'The program gets one argument, the document; it can still open other files its user may read and follow links.'
-      typed = pname
    end
    el<-1> = 'It takes effect at once.'
-   call $tk_confirm(sent, el, typed, res, cmsg)
+   call $tk_confirm(sent, el, '', res, cmsg)
    if res = 'run' then
       call $tk_run(allow, sent, out, st, err)
       if err # '' then
