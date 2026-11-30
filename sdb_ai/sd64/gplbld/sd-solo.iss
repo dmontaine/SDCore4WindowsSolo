@@ -1633,6 +1633,59 @@ begin
   Result := Trim(S);
 end;
 
+{ 30 Nov 26 - SOLO 93 (owner: "Yes, fix the installer").  WINDOWS' PROMPT FOR THE MACHINE STEP MUST COME TO THE FRONT.  On the dev host
+  the install's and then the uninstall's runas request each waited two minutes unseen and ended 1223 ("No UAC prompt appeared", owner):
+  Windows shows the consent prompt at once only for the program in the foreground, and only flashes the taskbar for one behind another
+  window - the owner was at another window while Setup worked.  So Setup's own window (the wizard, or the uninstall window) is brought to
+  the foreground just before the request.  Windows lets a process take the foreground only while it shares input with the one that has it,
+  hence AttachThreadInput for that moment.  No question or step is added; when the window is already in front this changes nothing. }
+function GetForegroundWindow: HWND;
+  external 'GetForegroundWindow@user32.dll stdcall';
+function GetWindowThreadProcessId(hWnd: HWND; var lpdwProcessId: DWORD): DWORD;
+  external 'GetWindowThreadProcessId@user32.dll stdcall';
+function GetCurrentThreadId: DWORD;
+  external 'GetCurrentThreadId@kernel32.dll stdcall';
+function AttachThreadInput(idAttach, idAttachTo: DWORD; fAttach: BOOL): BOOL;
+  external 'AttachThreadInput@user32.dll stdcall';
+function SetForegroundWindow(hWnd: HWND): BOOL;
+  external 'SetForegroundWindow@user32.dll stdcall';
+function BringWindowToTop(hWnd: HWND): BOOL;
+  external 'BringWindowToTop@user32.dll stdcall';
+
+procedure SetupWindowToFront;
+var
+  Own, Fg: HWND;
+  Pid, FgThread, MyThread: DWORD;
+  Attached: Boolean;
+begin
+  if IsUninstaller then
+    Own := UninstallProgressForm.Handle
+  else
+    Own := WizardForm.Handle;
+  Fg := GetForegroundWindow;
+  if (Own = 0) or (Fg = Own) then
+  begin
+    Log('SD Core Solo: Setup''s window is already in front for Windows'' prompt');
+    Exit;
+  end;
+  MyThread := GetCurrentThreadId;
+  FgThread := 0;
+  if Fg <> 0 then
+    FgThread := GetWindowThreadProcessId(Fg, Pid);
+  Attached := False;
+  if (FgThread <> 0) and (FgThread <> MyThread) then
+    if AttachThreadInput(MyThread, FgThread, True) then
+      Attached := True;
+  BringWindowToTop(Own);
+  SetForegroundWindow(Own);
+  if Attached then
+    AttachThreadInput(MyThread, FgThread, False);
+  if GetForegroundWindow = Own then
+    Log('SD Core Solo: Setup''s window brought to the front for Windows'' prompt')
+  else
+    Log('SD Core Solo: Setup''s window could NOT be brought to the front; Windows may only flash its prompt in the taskbar');
+end;
+
 function RunMachineStep(Action, Extra: String): Integer;
 var
   Params, ResultPath: String;
@@ -1645,9 +1698,13 @@ begin
             '\solo-machine.ps1" -Action ' + Action + ' -ForUser "' + ForUser +
             '" -AppDir "' + ExpandConstant('{app}') + '" -Result "' + ResultPath + '"' + Extra;
   Log('SD Core Solo: runas ' + PowerShellExe + ' ' + Params);
+  SetupWindowToFront;     { SOLO 93 }
   if not ShellExec('runas', PowerShellExe, Params, '', SW_HIDE, ewWaitUntilTerminated, Code) then
   begin
-    Log('SD Core Solo: the elevated step did not start, code ' + IntToStr(Code));
+    if Code = 1223 then
+      Log('SD Core Solo: the elevated step did not start, code 1223 (Windows'' prompt was declined or not answered in time)')
+    else
+      Log('SD Core Solo: the elevated step did not start, code ' + IntToStr(Code));
     Result := -1;
   end
   else

@@ -2,6 +2,16 @@ After WS2.0-0 - SD Core Solo for Windows, in progress
 ----------------------------------------------------
 Changes since WS2.0-0.  NOTHING IN THIS SECTION HAS BEEN RELEASED.
 
+30 Nov 26  THE INSTALLER AND UNINSTALLER BRING THEIR WINDOW TO THE FRONT BEFORE WINDOWS ASKS FOR PERMISSION.
+
+             What        - Before the step that needs an administrator's permission, Setup (or the uninstaller)
+                           brings its own window to the front, so Windows shows its permission prompt at once.  The
+                           install log says whether that worked, and a prompt that was declined or not answered in
+                           time is now logged as such.
+             Why         - With another window in front, Windows only flashed the prompt in the taskbar; after two
+                           minutes unanswered it cancelled, and the install or uninstall finished without its
+                           computer-wide step (the startup task, the firewall rule and the ssh setting).
+
 29 Nov 26  THE FULL-SCREEN PAGES NO LONGER ASK YOU TO TYPE A NAME: RUN IN THE BOX IS THE ONE STEP.
 
              What        - Every full-screen page shows the exact command (or the record it will write or delete) in
