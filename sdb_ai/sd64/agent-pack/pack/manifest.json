@@ -36,7 +36,7 @@
   },
   "core.digest": {
    "chunks": 5,
-   "sha256": "6f941bcdebdc993daf7afeb66721c5eda9be07e3733478b235cd183febfc299c"
+   "sha256": "59553ac30373a8c983501160b3ab19981cffd178a1181c6f1446026fec20dbcd"
   },
   "core.start": {
    "chunks": 1,
@@ -128,8 +128,8 @@
  "parts": {
   "core.md": {
    "chunks": 6,
-   "sha256": "7cc140e27e59372e0eb37aa54c7a229407c6aa241964492d96964650dd3b4671",
-   "words": 2866
+   "sha256": "da772f153ae6eab84f84c448f051ab5c46be77b5a9a3fa3e5ad75a9075124f50",
+   "words": 2877
   },
   "examples/dictionary-items.md": {
    "chunks": 69,
@@ -142,7 +142,7 @@
    "words": 627
   },
   "index.json": {
-   "sha256": "74c74e4f7f4ec1ddfb76b0b1a651c0cb89664252ee81d0e9c220d1235d63b9ea"
+   "sha256": "564e903ad89870bb9334e163fa46b88c38a37ae531a92a2835dccad319efe33e"
   },
   "reference/basic-functions.md": {
    "chunks": 267,

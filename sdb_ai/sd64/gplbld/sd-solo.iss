@@ -167,7 +167,11 @@ Name: "api\network"; Description: "Let other computers on your network reach it"
 ; 06 Oct 26 - SOLO 36.  Was one box, "Let other computers reach Solo's ssh port (4251)", with Solo's sshd set
 ; up whenever an OpenSSH server was found (SOLO 28).  Now a parent that turns Solo's sshd on, ticked by
 ; default (so test-isstasks-units.py does not list it among the opt-in parents), and the same child as the API.
-Name: "ssh"; Description: "Provide Solo's ssh server (port 4251)"; Flags: checkablealone; Check: SshAskedFound
+; 30 Nov 26 - S.316 / SOLO 94: "ssh" NOW STARTS UNTICKED.  The owner, approving in the Linux chat "ask Windows Solo to
+; start its 'Provide Solo's ssh server' box unticked" (Linux mail 2026-11-30T2000), so the tightest default holds
+; with an OpenSSH server present too, as Linux Solo's menu (Enter = no ssh access).  Unticking removes nothing: Solo's
+; listener on 4251 is its own, the computer's ssh server is untouched.  test-isstasks-units.py now holds it opt-in.
+Name: "ssh"; Description: "Provide Solo's ssh server (port 4251)"; Flags: unchecked checkablealone; Check: SshAskedFound
 Name: "ssh\network"; Description: "Let other computers on your network connect to this one over ssh (port 4251)"; Flags: unchecked dontinheritcheck; Check: SshAskedFound
 ; 25 Sep 26 - RULING 17: the release carries Microsoft's OpenSSH MSI and
 ; python.org's Python .exe beside this installer (ssh-server\, python\) - both

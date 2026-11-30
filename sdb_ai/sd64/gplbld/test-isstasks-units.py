@@ -30,7 +30,7 @@ SOLO = os.path.join(HERE, 'sd-solo.iss')
 FULL = os.path.normpath(os.path.join(HERE, '..', '..', '..', '..', 'SDCore4Windows', 'sdb_ai', 'sd64', 'gplbld', 'sd.iss'))
 
 # parents that must also start unticked (opt-in boxes); the full product's PATH box has no children
-OPT_IN_PARENTS = {'api', 'installssh', 'sshserver', 'apiremote'}
+OPT_IN_PARENTS = {'api', 'installssh', 'sshserver', 'apiremote', 'ssh'}   # 'ssh' since 30 Nov 2026 (SOLO 94)
 
 passed = 0
 failed = 0
@@ -107,10 +107,13 @@ if len(ps) < 2:
 
 check('Solo: every parent is tickable alone and opt-in', not violations(solo), '; '.join(violations(solo)))
 check('Solo: "api", "ssh" and "installssh" are all parents the check saw', 'api' in ps and 'ssh' in ps and 'installssh' in ps, str(ps))
-# SOLO 36: "ssh" starts TICKED on purpose (Solo's sshd is set up where an OpenSSH server is already installed, as the
-# install did before ssh became a choice), so it is a parent but NOT an opt-in one: the check must not hold it to
-# `unchecked`, and must still hold it to `checkablealone`.
-check('Solo: "ssh" is a parent that is not held to unchecked', 'ssh' not in OPT_IN_PARENTS and 'unchecked' not in solo.get('ssh', set()), str(solo.get('ssh')))
+# SOLO 94 (30 Nov 2026, the owner approving in the Linux chat "ask Windows Solo to start its 'Provide Solo's ssh server'
+# box unticked"): "ssh" is now opt-in like the others - it starts UNTICKED and stays tickable alone.  (Until then, SOLO
+# 36, it started ticked where an OpenSSH server was already installed.)
+check('Solo: "ssh" is an opt-in parent: unchecked and checkablealone', 'ssh' in OPT_IN_PARENTS and {'unchecked', 'checkablealone'} <= solo.get('ssh', set()), str(solo.get('ssh')))
+mut3 = re.sub(r'(Name: "ssh";[^\n]*?)unchecked ', r'\1', solo_text)
+check('CONTROL: the third mutation changed the text', mut3 != solo_text)
+check('MUTANT: "ssh" without unchecked is flagged', any(v.startswith('ssh:') for v in violations(tasks_of(mut3))))
 
 # MUTANT: strip the flag from the live text; the guard must go red.
 mut_text = solo_text.replace('checkablealone', '')

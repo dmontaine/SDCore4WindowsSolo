@@ -2,6 +2,15 @@ After WS2.0-0 - SD Core Solo for Windows, in progress
 ----------------------------------------------------
 Changes since WS2.0-0.  NOTHING IN THIS SECTION HAS BEEN RELEASED.
 
+30 Nov 26  "PROVIDE SOLO'S SSH SERVER" NOW STARTS UNTICKED.
+
+             What        - On a computer that already has an OpenSSH server, the installer's box "Provide Solo's ssh
+                           server (port 4251)" starts unticked, so Solo has no ssh server unless you tick it.  An
+                           upgrade or a reload after Keep still puts back the ssh setting you had.
+             Why         - SD Core is delivered closed and the administrator opens what is wanted; all the other
+                           access boxes already started unticked, and SD Core Solo for Linux now does the same.
+             Does NOT    - Change the computer's own ssh server: Solo's ssh server is its own, on port 4251.
+
 30 Nov 26  THE INSTALLER AND UNINSTALLER BRING THEIR WINDOW TO THE FRONT BEFORE WINDOWS ASKS FOR PERMISSION.
 
              What        - Before the step that needs an administrator's permission, Setup (or the uninstaller)
