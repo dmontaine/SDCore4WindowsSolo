@@ -528,11 +528,14 @@ if ($credNames -notcontains '$STORED') { Write-Host '   NO $STORED - a one-shot 
 # COMPLETE" over an installer that had shown "These steps did not complete: startup task, firewall and ssh",
 # because this script only compared files with source.  install-summary.log records every step's exit code and
 # verdict, so a step that failed is listed here, in red, and the cycle does not call itself complete.
+# 30 Nov 26 - SOLO 93.  A NEGATIVE exit counts too.  The 02:02 cycle on ACEVM said CYCLE COMPLETE over
+# "=== solo-machine Install (exit -1)" (sd-solo.iss RunMachineStep: the elevated step did not start), because
+# this filter took only 1-9.  test-cyclesummary-units.py reads this line and holds it.
 $summaryPath = Join-Path $SoloRoot 'install-summary.log'
 $stepFails = @()
 if (Test-Path -LiteralPath $summaryPath) {
     $stepFails = @(Get-Content -LiteralPath $summaryPath | Where-Object {
-        $_ -match '^=== .* \(exit [1-9]\d*\)' -or $_ -match '^\s*FAIL\s' -or $_ -match '^VERDICT\s*:\s*FAIL' })
+        $_ -match '^=== .* \(exit (-\d+|[1-9]\d*)\)' -or $_ -match '^\s*FAIL\s' -or $_ -match '^VERDICT\s*:\s*FAIL' })
     Write-Host ("   install-summary.log: {0} failure line(s)" -f $stepFails.Count)
     foreach ($l in $stepFails) { Write-Host ("     " + $l) -ForegroundColor Red }
 } else {
