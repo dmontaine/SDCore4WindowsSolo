@@ -185,8 +185,15 @@ Check 'MUTANT 2 (no ::1): the mutant differs, printed both configs with their IP
 Check 'and the live solo-sshd.ps1 is byte-identical (SHA-256) after the mutants ran' ((Sha $src) -eq $liveSha)
 Check 'the config sets Port 4251, StrictModes yes, PasswordAuthentication yes and PubkeyAuthentication yes' (
     $cfgText -match '(?m)^Port 4251\s*$' -and $cfgText -match '(?m)^StrictModes yes\s*$' -and $cfgText -match '(?m)^PasswordAuthentication yes\s*$' -and $cfgText -match '(?m)^PubkeyAuthentication yes\s*$')
-Check 'it allows ONLY the owner, forces sd-solo.exe from the app folder, and forbids forwarding' (
-    $cfgText -match ('(?m)^AllowUsers ' + [regex]::Escape($expectUser) + '\s*$') -and $cfgText.Contains('ForceCommand "' + (Join-Path $app 'usr\bin\sd-solo.exe') + '"') -and $cfgText -match '(?m)^DisableForwarding yes\s*$')
+# 30 Nov 26 - RELEASE_1.1 411: the forced command is sd-solo.exe's 8.3 short path with forward slashes (runs under any ssh
+# DefaultShell), or the quoted long path where the volume keeps no 8.3 names.  Derived here on its own, not read from the script.
+$fcExe = Join-Path $app 'usr\bin\sd-solo.exe'
+$fcShort = ''
+try { $fcShort = [string](New-Object -ComObject Scripting.FileSystemObject).GetFile($fcExe).ShortPath } catch { $fcShort = '' }
+$fcWant = $(if ($fcShort -and $fcShort -notmatch '\s') { $fcShort -replace '\\', '/' } else { '"' + $fcExe + '"' })
+Write-Output ('  forced command expected: ForceCommand ' + $fcWant)
+Check 'it allows ONLY the owner, forces sd-solo.exe from the app folder (in a form any ssh shell runs), and forbids forwarding' (
+    $cfgText -match ('(?m)^AllowUsers ' + [regex]::Escape($expectUser) + '\s*$') -and $cfgText -match ('(?m)^ForceCommand ' + [regex]::Escape($fcWant) + '\s*$') -and $cfgText -match '(?m)^DisableForwarding yes\s*$')
 Check 'the host key and pid file are in the MACHINE folder, the optional key file is in the user''s' (
     $cfgText.Contains('HostKey ' + ((Join-Path $mdir 'ssh_host_ed25519_key') -replace '\\', '/')) -and $cfgText.Contains('PidFile ' + ((Join-Path $mdir 'sshd.pid') -replace '\\', '/')) -and
     $cfgText.Contains('AuthorizedKeysFile ' + ((Join-Path $sshDir 'authorized_keys') -replace '\\', '/')))

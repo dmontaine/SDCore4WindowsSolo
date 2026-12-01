@@ -182,6 +182,20 @@ function Get-Fingerprint([string]$b64) {
     return 'SHA256:' + [Convert]::ToBase64String($sha.ComputeHash($bytes)).TrimEnd('=')
 }
 
+# 30 Nov 26 - RELEASE_1.1 411 (owner: "Yes, both before 2.0-1"; SD must not depend on which DefaultShell is installed).
+# Solo's sshd is Microsoft's, so it too runs ForceCommand as ONE line, "<DefaultShell> <option> <text>" (HKLM\SOFTWARE\OpenSSH
+# DefaultShell is read whatever the config): the quoted long path works under cmd only and fails under PowerShell and Git
+# bash, and Solo's path is under the user's profile, which has a space whenever the account name does.  The 8.3 short path
+# with forward slashes runs under all three (the multi-user port's test-forcecommand-units.py drives each).  Without 8.3
+# names the quoted long path is all there is.  The same function is in the multi-user port's allow-ssh-groups.ps1 and
+# remote-admin.ps1.  An upgrade rewrites this config (Register-SshTask), so it needs no repair step of its own.
+function Get-ForceCommandText([string]$exe) {
+    $short = ''
+    try { $short = [string](New-Object -ComObject Scripting.FileSystemObject).GetFile($exe).ShortPath } catch { $short = '' }
+    if ($short -and $short -notmatch '\s') { return ($short -replace '\\', '/') }
+    return ('"' + $exe + '"')
+}
+
 # The configuration, as one pure function so a guard can print it, compare it with what is on disk and
 # have sshd -t accept it.  LF, ASCII.  PasswordAuthentication is the point of the exercise; the key lines are
 # the optional extra.  No AuthenticationMethods line: the owner may sign in by password OR by a key he chose to set up.
@@ -215,7 +229,7 @@ function Get-Config([string]$app, [string]$user, [string]$mdir, [string]$listen)
         'MaxAuthTries 6',
         'LoginGraceTime 30',
         'Subsystem sftp sftp-server.exe',
-        ('ForceCommand "' + (Join-Path $app 'usr\bin\sd-solo.exe') + '"')
+        ('ForceCommand ' + (Get-ForceCommandText (Join-Path $app 'usr\bin\sd-solo.exe')))   # 30 Nov 26 - RELEASE_1.1 411
     ) -join "`n") + "`n"
 }
 

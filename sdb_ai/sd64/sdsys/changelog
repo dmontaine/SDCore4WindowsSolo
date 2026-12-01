@@ -2,6 +2,18 @@ After WS2.0-0 - SD Core Solo for Windows, in progress
 ----------------------------------------------------
 Changes since WS2.0-0.  NOTHING IN THIS SECTION HAS BEEN RELEASED.
 
+30 Nov 26  SSH SIGN-IN TO SOLO WORKS WHATEVER SHELL THE SSH SERVER IS SET TO USE.
+
+             What        - Solo's own ssh server starts SD Core Solo by the program's short form (for
+                           example C:/Users/you/SDCORE~1/usr/bin/sd-solo.exe), which runs whether
+                           Windows' ssh setting names cmd, PowerShell or bash as the shell.  An upgrade
+                           writes Solo's ssh configuration again, so it gets the change too.
+             Why         - With PowerShell set as that shell (an earlier OpenSSH install can leave it),
+                           a path with a space - a Windows account name with a space puts one in
+                           Solo's folder - failed every ssh sign-in straight after the password.
+             Does NOT    - Change who may connect.  On a disk where Windows keeps no short names, the
+                           long form is kept and the shell must be cmd, as before.
+
 30 Nov 26  "PROVIDE SOLO'S SSH SERVER" NOW STARTS UNTICKED.
 
              What        - On a computer that already has an OpenSSH server, the installer's box "Provide Solo's ssh
