@@ -5,6 +5,8 @@
 * it and/or modify it under the terms of the GNU General Public License, version 3 or later.
 *
 * START-HISTORY:
+* 03 Dec 26 Windows Solo - RELEASE_1.1 455 (the owner: "the undo files on solo should be readable by the user and system"): check.undo
+*               calls $tk_lockundo after $tk_ownfile, on every use; a failure applies nothing.
 * 28 Oct 26 dm  S.88 L2: the four boxes are panes of the layout service ($tk_layout): at 140 by 43 exactly the boxes the page has always drawn, in a bigger window the Result box takes the
 *               rows and every box is wider; the dry run keeps and shows as many changed records as the Result box has rows (at least the 20 it always did).
 * 28 Oct 26 dm  S.88 phase 2 (S2): check.undo calls $tk_ownfile, the test moved out unchanged so that TOOL.QUERY makes the same one of &queries&.
@@ -1193,6 +1195,7 @@ check.undo:
    uck = 0
    ucw = ''
    call $tk_ownfile(uf, UNDOF, uck, ucw)
+   if uck then call $tk_lockundo(uf, UNDOF, uck, ucw)           ;* 03 Dec 26 (RELEASE_1.1 455): the Solo user and SYSTEM only
    return
 
 undo.file:

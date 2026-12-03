@@ -2,6 +2,14 @@ After WS2.0-0 - SD Core Solo for Windows, in progress
 ----------------------------------------------------
 Changes since WS2.0-0.  NOTHING IN THIS SECTION HAS BEEN RELEASED.
 
+3 Dec 26   A BULK UPDATE'S UNDO FILE IS READABLE BY YOU ALONE, NOT BY EVERY WINDOWS ADMINISTRATOR.
+
+             What        - tool.bulk's undo file (&bulk.undo& and its dictionary) keeps the records a run changed.  Each
+                           use now gives it to your Windows user and SYSTEM only, owned by you, and checks that it is so
+                           before anything is applied; until now every Windows administrator could read it.  A file an
+                           earlier version left is closed the first time it is used.
+             Why         - The owner, 3 Dec 2026: as SD Core keeps its undo files to SDSYS and SYSTEM.
+
 3 Dec 26   AN UNINSTALL THAT KEEPS YOUR DATA LEAVES SOLO'S FIREWALL RULES.
 
              What        - Keep leaves the firewall rules for the API (4249) and for Solo's ssh (4251) as they are; the
