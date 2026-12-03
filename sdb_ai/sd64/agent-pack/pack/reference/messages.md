@@ -581,10 +581,10 @@ Could not set the SD API to %1 (status %2). Nothing was changed.\n\nStatus 1 mea
 ```
 
 ### msg:10137
-> kind=message tier=reference since=- src=sdsys/messages/10137:1#3e6be47a
+> kind=message tier=reference since=- src=sdsys/messages/10137:1#91973fe9
 
 ```
-remote.ssh on | off\n\nON   other computers on your network may connect to this one over ssh.\nOFF  only this computer may connect.\n\nWith no keyword it reports the current setting and changes nothing.\n\nIt takes effect at once and nobody is disconnected. OFF does not stop the ssh\nserver - it scopes the firewall rule - because SD accounts sign in at this\nkeyboard by "ssh localhost" and that has to keep working. To remove the server\naltogether, use "ssh.server remove".
+remote.ssh on | off\n\nON   other computers may connect to this one over ssh, on every type of network.\nOFF  only this computer may connect.\n\nWith no keyword it reports the current setting and changes nothing.\n\nIt takes effect at once and nobody is disconnected. OFF does not stop the ssh\nserver - it scopes the firewall rule - because SD accounts sign in at this\nkeyboard by "ssh localhost" and that has to keep working. To remove the server\naltogether, use "ssh.server remove".
 ```
 
 ### msg:10138
