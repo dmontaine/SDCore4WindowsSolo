@@ -37,13 +37,29 @@
 #
 # NOT MEASURED: that Windows Firewall admits a REMOTE client to 4251 through this rule (only
 # loopback was exercised); that is a cycle-time witness from a second computer.
+#
+# 03 Dec 26 - RELEASE_1.1 438, 442, 445, as Core (the owner, 3 Dec 2026: SD opens every network type; the administrator may narrow
+# it; SD keeps that choice through upgrade, reinstall, reload and repair; only turning the door on again reopens every network):
+#   438  -Show, -Open and -Restrict read Windows Firewall's three network profiles (Get-NetFirewallProfile, the active store) and
+#        print them, then say where Windows Firewall does not filter (off, or inbound Allow by default) and where it blocks all
+#        incoming connections (AllowInboundRules False).  Solo's sshd listens on 127.0.0.1 and ::1 when ssh is LOCAL (solo-sshd.ps1
+#        ListenAddress), and a firewall that does not filter opens nothing on a loopback listener, so the "does not filter" line is
+#        printed only in OPEN mode: 4251 held on another address, or nothing listening and the rule open to any address.  Report only.
+#   442  Write-State prints the rule's Profile; enabled inbound Block rules naming Solo's sshd.exe or TCP 4251 are named, never
+#        removed (as api-firewall.ps1's RELEASE_1.1 317 warning).  SD's own lock-out rules (SD-Solo-SSH-Guard-<address>,
+#        solo-sshguard.ps1) block one address each and are not named.
+#   445  -Open -Profiles <Domain,Private,Public|Any> keeps the rule to those network types (a reload of a narrowed door,
+#        solo-machine.ps1 -SshProfiles); -Open alone is every type, as before.  -ProfileFile <path> writes the rule's network
+#        types (Any, or e.g. Domain,Private) or 'none', read-only, for the uninstaller's doors.saved.
 
 param(
     [switch]$Open,
     [switch]$Restrict,
     [switch]$Remove,
     [switch]$Show,
-    [string]$ScopeFile = ''
+    [string]$ScopeFile = '',
+    [string]$Profiles = '',      # 03 Dec 26 - RELEASE_1.1 445: with -Open only
+    [string]$ProfileFile = ''    # 03 Dec 26 - RELEASE_1.1 445: read-only, like -ScopeFile
 )
 
 $ErrorActionPreference = 'Stop'
@@ -94,6 +110,125 @@ function Test-RuleAddrOpen($rule) {
     return (([string]$rule.Enabled -eq 'True') -and (@(($rule | Get-NetFirewallAddressFilter).RemoteAddress) -contains 'Any'))
 }
 
+# 03 Dec 26 - RELEASE_1.1 445: a list of network types as one word - 'Any' (or all three), else the named ones in the order Domain,
+# Private, Public, joined by commas - or '' when the text holds anything else.  Checks -Profiles and reads a rule's Profile
+# ("Domain, Private"), so what -ProfileFile writes is what -Profiles takes.  api-firewall.ps1 has the same function.
+function Get-ProfileWord([string]$text) {
+    $t = @($text.Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' })
+    if ($t.Count -eq 0) { return '' }
+    if (($t.Count -eq 1) -and ($t[0] -ieq 'Any')) { return 'Any' }
+    $set = @()
+    foreach ($x in $t) {
+        $n = @(@('Domain', 'Private', 'Public') | Where-Object { $_ -ieq $x })
+        if ($n.Count -ne 1) { return '' }
+        $set += $n[0]
+    }
+    $word = @(@('Domain', 'Private', 'Public') | Where-Object { $set -contains $_ })
+    if ($word.Count -eq 3) { return 'Any' }
+    return ($word -join ',')
+}
+
+function Get-RuleProfileWord($rule) {
+    if ($null -eq $rule) { return 'none' }
+    $w = Get-ProfileWord ([string]$rule.Profile)
+    if ($w -eq '') { return ('unreadable ' + [string]$rule.Profile) }
+    return $w
+}
+
+# 03 Dec 26 - RELEASE_1.1 438: where Solo's sshd listens - 'every' (an address other than loopback: OPEN, ListenAddress 0.0.0.0),
+# 'loopback' (127.0.0.1 and ::1 only: LOCAL) or 'none' (nothing listens now: ssh off, or the task not started).
+function Get-ListenReach {
+    $l = @(Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue | ForEach-Object { [string]$_.LocalAddress })
+    if ($l.Count -eq 0) { return 'none' }
+    if (@($l | Where-Object { @('127.0.0.1', '::1') -notcontains $_ }).Count -gt 0) { return 'every' }
+    return 'loopback'
+}
+
+function Format-ProfileNames($names) {
+    $n = @($names)
+    if ($n.Count -le 1) { return ($n -join '') }
+    return ((($n[0..($n.Count - 2)]) -join ', ') + ' and ' + $n[-1])
+}
+
+# 03 Dec 26 - RELEASE_1.1 438, the shape of Core's api-firewall.ps1 Write-FirewallProfiles: what Windows Firewall itself does on each
+# network type, which decides before SD's rule is read.  The EFFECTIVE values (-PolicyStore ActiveStore: the default store answers
+# NotConfigured for a setting nobody set, and a Group Policy value is only in the active one).  Prints its inputs (each profile, the
+# listener), then only the two cases that change the answer.  Never changes a profile.  "Does not filter" only in OPEN mode (sshd on
+# an address other than loopback; or nothing listening and the rule open to any address): a LOCAL sshd listens on 127.0.0.1 and ::1,
+# and an ssh that is off has no listener, and Windows Firewall being off opens neither.
+function Write-FirewallProfiles($rule) {
+    try {
+        $profs = @(Get-NetFirewallProfile -PolicyStore ActiveStore -ErrorAction Stop)
+    }
+    catch {
+        Write-Output ('solo-ssh-firewall: could not read whether Windows Firewall is on (' + $_.Exception.Message + ')')
+        return
+    }
+    $unfiltered = @()
+    $shut       = @()
+    foreach ($p in $profs) {
+        Write-Output ('  Windows Firewall, {0} networks: Enabled {1}  DefaultInboundAction {2}  AllowInboundRules {3}' -f
+                      $p.Name, $p.Enabled, $p.DefaultInboundAction, $p.AllowInboundRules)
+        if (([string]$p.Enabled -eq 'False') -or ([string]$p.DefaultInboundAction -eq 'Allow')) { $unfiltered += [string]$p.Name }
+        elseif ([string]$p.AllowInboundRules -eq 'False')                                      { $shut       += [string]$p.Name }
+    }
+    $reach = Get-ListenReach
+    $lis = @(Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue | ForEach-Object { [string]$_.LocalAddress } |
+             Sort-Object -Unique)
+    if ($lis.Count -eq 0) { Write-Output ('  ssh listener: none on port ' + $Port + ' now') }
+    else                  { Write-Output ('  ssh listener: ' + ($lis -join ', ') + ' port ' + $Port) }
+    if (($unfiltered.Count -gt 0) -and (($reach -eq 'every') -or (($reach -eq 'none') -and (Test-RuleAddrOpen $rule)))) {
+        Write-Output ('solo-ssh-firewall: on ' + (Format-ProfileNames $unfiltered) + ' networks Windows Firewall does not filter, ' +
+                      'so other computers can reach ssh port ' + $Port + " whatever SD's rule says")
+    }
+    if ($shut.Count -gt 0) {
+        Write-Output ('solo-ssh-firewall: on ' + (Format-ProfileNames $shut) + ' networks Windows Firewall blocks all incoming connections, ' +
+                      "so SD's rule lets nobody in there")
+    }
+}
+
+# 03 Dec 26 - RELEASE_1.1 442, as api-firewall.ps1's Get-ApiBlockRules (RELEASE_1.1 317; owner: "warn only").  AN INBOUND BLOCK RULE
+# WINS OVER OUR ALLOW RULE.  Reported: enabled inbound Block rules for the sshd.exe Solo's SSH task runs (Microsoft's OpenSSH, in
+# Program Files or System32 - solo-machine.ps1 Find-Sshd), and ones that name TCP port 4251.  SD's own lock-out rules are left out.
+# The query asks for the enabled inbound Block rules only (listing every filter is refused unelevated).
+$guardRulePrefix = 'SD-Solo-SSH-Guard-'      # solo-sshguard.ps1 $RulePrefix, solo-machine.ps1 $SshGuardRulePrefix
+function Get-SshBlockRules {
+    $found = @()
+    try {
+        $sshds = @([System.IO.Path]::GetFullPath((Join-Path $env:ProgramFiles 'OpenSSH\sshd.exe')),
+                   [System.IO.Path]::GetFullPath((Join-Path $env:SystemRoot 'System32\OpenSSH\sshd.exe')))
+        foreach ($r in @(Get-NetFirewallRule -Direction Inbound -Action Block -Enabled True -ErrorAction Stop)) {
+            if ([string]$r.Name -like ($guardRulePrefix + '*')) { continue }
+            $hit = $false
+            foreach ($af in @($r | Get-NetFirewallApplicationFilter -ErrorAction SilentlyContinue)) {
+                if ($af.Program -and $af.Program -ne 'Any') {
+                    $prog = [Environment]::ExpandEnvironmentVariables($af.Program)
+                    foreach ($s in $sshds) { if ($prog -ieq $s) { $hit = $true } }
+                }
+            }
+            foreach ($pf in @($r | Get-NetFirewallPortFilter -ErrorAction SilentlyContinue)) {
+                if (($pf.Protocol -eq 'TCP' -or $pf.Protocol -eq 'Any') -and (@($pf.LocalPort) -contains [string]$Port)) { $hit = $true }
+            }
+            if ($hit) { $found += $r }
+        }
+    }
+    catch {
+        # No Block rule at all THROWS "No matching MSFT_NetFirewallRule objects found ..." (measured for api-firewall.ps1, 19 Nov 26):
+        # that is the answer "none".  Any other failure is RETURNED as an object and printed by the caller (ps-function-output-trap).
+        if ($_.Exception.Message -match 'No (matching )?MSFT_NetFirewallRule objects found') { return }
+        return [pscustomobject]@{ Error = $_.Exception.Message }
+    }
+    return $found
+}
+
+function Write-SshBlockWarning {
+    foreach ($b in @(Get-SshBlockRules)) {
+        if ($b.PSObject.Properties['Error']) { Write-Output ('solo-ssh-firewall: could not read the other firewall rules (' + $b.Error + ')'); continue }
+        Write-Output ('solo-ssh-firewall: WARNING - the Windows firewall rule "' + $b.DisplayName + '" (' + $b.Name +
+                      ') BLOCKS Solo''s ssh, so other computers cannot connect until it is disabled or removed')
+    }
+}
+
 function Write-State($rule) {
     if ($null -eq $rule) {
         Write-Output '  rule: not present'
@@ -103,8 +238,9 @@ function Write-State($rule) {
     $addr   = ($rule | Get-NetFirewallAddressFilter).RemoteAddress
     Write-Output ('  rule: {0}  Enabled {1}  Direction {2}  Action {3}' -f
                   $rule.Name, $rule.Enabled, $rule.Direction, $rule.Action)
-    Write-Output ('        LocalPort {0}  RemoteAddress {1}' -f
-                  $filter.LocalPort, ($addr -join ', '))
+    # 03 Dec 26 - RELEASE_1.1 442: and the network types it applies on.
+    Write-Output ('        LocalPort {0}  RemoteAddress {1}  Profile {2}' -f
+                  $filter.LocalPort, ($addr -join ', '), $rule.Profile)
 }
 
 try {
@@ -121,6 +257,16 @@ try {
         exit 0
     }
 
+    # 03 Dec 26 - RELEASE_1.1 445: the rule's network types, for the uninstaller's doors.saved; read-only and before the elevation
+    # gate, as -ScopeFile.  A rule on another port admits nothing here, so it is 'none' too.
+    if ($ProfileFile -ne '') {
+        $rule = Get-SshPortRule
+        if (($null -eq $rule) -or (-not (Test-RulePortOk $rule))) { $word = 'none' } else { $word = Get-RuleProfileWord $rule }
+        [System.IO.File]::WriteAllText($ProfileFile, $word, [System.Text.Encoding]::ASCII)
+        Write-Output ('solo-ssh-firewall: the rule''s network types are ' + $word + ' (written to ' + $ProfileFile + ')')
+        exit 0
+    }
+
     if ($Show) {
         $rule = Get-SshPortRule
         Write-State $rule
@@ -132,6 +278,7 @@ try {
                           ', so only this computer may reach it')
         } elseif (Test-RuleOpen $rule) {
             Write-Output ('solo-ssh-firewall: state is ON - other computers may reach ssh port ' + $Port + ', on every type of network')
+            Write-SshBlockWarning   # 03 Dec 26 - RELEASE_1.1 442: unless a Block rule says otherwise, and then it is named
         } elseif (Test-RuleAddrOpen $rule) {
             # 03 Dec 26 - RELEASE_1.1 437: any address, but not every network type.
             Write-Output ('solo-ssh-firewall: state is OFF on some networks - other computers may reach ssh port ' + $Port +
@@ -139,6 +286,7 @@ try {
         } else {
             Write-Output ('solo-ssh-firewall: state is LOCAL - only this computer may reach ssh port ' + $Port)
         }
+        Write-FirewallProfiles $rule   # 03 Dec 26 - RELEASE_1.1 438
         exit 0
     }
 
@@ -147,6 +295,22 @@ try {
         Write-Output 'solo-ssh-firewall: give exactly one of -Open, -Restrict, -Remove or -Show'
         exit 1
     }
+
+    # 03 Dec 26 - RELEASE_1.1 445: -Profiles goes with -Open and names Domain, Private, Public (any of them, comma-separated) or Any.
+    $profWant = 'Any'
+    if ($Profiles -ne '') {
+        if (-not $Open) {
+            Write-Output 'solo-ssh-firewall: -Profiles goes with -Open only'
+            exit 2
+        }
+        $profWant = Get-ProfileWord $Profiles
+        if ($profWant -eq '') {
+            Write-Output ('solo-ssh-firewall: -Profiles "' + $Profiles + '" is refused - give Domain, Private and/or Public, comma-separated, or Any')
+            exit 2
+        }
+        Write-Output ('solo-ssh-firewall: -Profiles asks for ' + $profWant)
+    }
+    $narrow = ($Open -and ($profWant -ne 'Any'))
 
     $pr = New-Object Security.Principal.WindowsPrincipal(
               [Security.Principal.WindowsIdentity]::GetCurrent())
@@ -176,7 +340,24 @@ try {
     # existing rule is UPDATED, not removed and remade (remaking loses any grouping or profile
     # scoping an administrator applied by hand, and leaves a window with no rule).
     $rule = Get-SshPortRule
-    if ($null -eq $rule) {
+    if ($narrow) {
+        # 03 Dec 26 - RELEASE_1.1 445: the administrator's narrowed network types, given back by a reload (solo-machine.ps1
+        # -SshProfiles from doors.saved).  Made or set at those types in one call, so the rule is never open wider on the way.
+        $profList = @($profWant.Split(','))
+        if ($null -eq $rule) {
+            $null = New-NetFirewallRule -Name $ruleName -DisplayName $displayName `
+                        -Description ('Inbound TCP for SD Core Solo''s own ssh server (solo-sshd.ps1), which the ' +
+                                      'SD Core Solo SSH startup task runs as the Solo owner.') `
+                        -Direction Inbound -Protocol TCP -LocalPort $Port `
+                        -Action Allow -Enabled True -RemoteAddress Any -Profile $profList
+            Write-Output "solo-ssh-firewall: created $ruleName for port $Port, on $profWant networks only"
+        } else {
+            Set-NetFirewallRule -Name $ruleName -LocalPort $Port -Protocol TCP `
+                                -Enabled True -RemoteAddress Any -Profile $profList
+            Write-Output "solo-ssh-firewall: updated $ruleName for port $Port, on $profWant networks only"
+        }
+    }
+    elseif ($null -eq $rule) {
         $null = New-NetFirewallRule -Name $ruleName -DisplayName $displayName `
                     -Description ('Inbound TCP for SD Core Solo''s own ssh server (solo-sshd.ps1), which the ' +
                                   'SD Core Solo SSH startup task runs as the Solo owner.') `
@@ -201,22 +382,28 @@ try {
     $applied = Get-SshPortRule
     $addrs   = @($applied | Get-NetFirewallAddressFilter).RemoteAddress
     $isOpen  = Test-RuleOpen $applied
+    # 03 Dec 26 - RELEASE_1.1 445: a narrowed -Open reads back as any address, enabled, on exactly the types asked for.
+    if ($narrow) { $readOk = (Test-RuleAddrOpen $applied) -and ((Get-RuleProfileWord $applied) -eq $profWant) }
+    else         { $readOk = ($isOpen -eq [bool]$Open) }
 
-    if (($null -eq $applied) -or (-not (Test-RulePortOk $applied)) -or ($isOpen -ne [bool]$Open)) {
+    if (($null -eq $applied) -or (-not (Test-RulePortOk $applied)) -or (-not $readOk)) {
         Write-Output ('solo-ssh-firewall: FAILED - the rule does not read back as asked.  Asked for port ' + $Port +
-                      ', ' + $(if ($Open) { 'Any' } else { $remote }) + '; the rule reads port ' + (Get-RulePort $applied) +
-                      ', ' + ($addrs -join ','))
+                      ', ' + $(if ($Open) { 'Any on ' + $profWant } else { $remote }) + '; the rule reads port ' + (Get-RulePort $applied) +
+                      ', ' + ($addrs -join ',') + ' on ' + (Get-RuleProfileWord $applied))
         Write-State $applied
         exit 1
     }
 
     if ($Open) {
         Write-Output "solo-ssh-firewall: other computers MAY reach Solo's ssh on port $Port"
+        Write-SshBlockWarning   # 03 Dec 26 - RELEASE_1.1 442: reported, never removed
+        if ($narrow) { Write-Output ('solo-ssh-firewall: only while Windows calls the network ' + $profWant + ', as the administrator had it') }
     } else {
         Write-Output "solo-ssh-firewall: Solo's ssh is reachable FROM THIS MACHINE ONLY"
     }
 
     Write-State $applied
+    Write-FirewallProfiles $applied   # 03 Dec 26 - RELEASE_1.1 438: reported after -Open and -Restrict, never changed
     exit 0
 }
 catch {

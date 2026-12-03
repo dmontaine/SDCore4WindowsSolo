@@ -379,6 +379,9 @@ var
     (solo-machine.ps1 Remove), 'off', 'local' or 'open'; both '' when there is no usable note.  A reload that keeps the data takes them
     as its answers (KeptDoorsUsed) and the Tasks page does not ask. }
   KeptApi, KeptSsh: String;
+  { 03 Dec 26 - RELEASE_1.1 445: an open door's network types as the uninstall noted them (api.profiles= / ssh.profiles=, e.g.
+    'Private' or 'Domain,Private'); '' when not noted, which is every type. }
+  KeptApiProfiles, KeptSshProfiles: String;
   { 06 Oct 26 - SOLO 39.  The steps CurStepChanged found not completed, one per line as the
     dialog lists them ('' when all passed).  The finish page reads it: it said "Setup has finished
     installing ..." after a failed step, which the dialog before it contradicted.  Declared here
@@ -879,6 +882,32 @@ begin
   end;
 end;
 
+{ 03 Dec 26 - RELEASE_1.1 445 (the owner, 3 Dec 2026: SD keeps the administrator's narrowing through a reload).  The network types the
+  uninstaller noted for an OPEN door, from a line that is exactly key.profiles=<one of the six narrowed lists solo-machine.ps1 writes>
+  (the last one wins); '' for none, for Any, or for anything else - every type, as an older doors.saved with no such line means. }
+function KeptDoorProfiles(const Path, Key: String): String;
+var
+  Lines: TArrayOfString;
+  I: Integer;
+  L, V: String;
+begin
+  Result := '';
+  if not LoadStringsFromFile(Path, Lines) then
+    Exit;
+  for I := 0 to GetArrayLength(Lines) - 1 do
+  begin
+    L := Trim(Lines[I]);
+    if Copy(L, 1, Length(Key) + 10) = Key + '.profiles=' then
+    begin
+      V := Copy(L, Length(Key) + 11, Length(L));
+      if (V = 'Domain') or (V = 'Private') or (V = 'Public') or (V = 'Domain,Private') or (V = 'Domain,Public') or (V = 'Private,Public') then
+        Result := V
+      else
+        Result := '';
+    end;
+  end;
+end;
+
 { 21 Nov 26 - SOLO 88 (VM sit12; the owner: "we need something at the beginning of the install so that a standard account is not blocked by
   the elevation request later in the install").  A STANDARD account - no Administrators group in its token at all - is asked for an
   administrator's name and password at the START, before anything is written, instead of meeting that request at the machine step after every
@@ -983,6 +1012,8 @@ begin
   { 21 Nov 26 - SOLO 85: the API and ssh doors as the uninstaller's Keep noted them; both or neither, as it writes them. }
   KeptApi := '';
   KeptSsh := '';
+  KeptApiProfiles := '';
+  KeptSshProfiles := '';
   if KeptWasFound and PlainFile(SoloRoot + '\doors.saved') then
   begin
     KeptApi := KeptDoorWord(SoloRoot + '\doors.saved', 'api');
@@ -992,6 +1023,11 @@ begin
       KeptApi := '';
       KeptSsh := '';
     end;
+    { 03 Dec 26 - RELEASE_1.1 445: an open door's narrowed network types; '' is every type. }
+    if KeptApi = 'open' then
+      KeptApiProfiles := KeptDoorProfiles(SoloRoot + '\doors.saved', 'api');
+    if KeptSsh = 'open' then
+      KeptSshProfiles := KeptDoorProfiles(SoloRoot + '\doors.saved', 'ssh');
   end;
   ViewerFound := FindPdfReader;
   ViewerAllowedAlready := ViewerListHasPdf(SoloRoot);
@@ -1716,6 +1752,15 @@ begin
   AppendSummary('solo-machine ' + Action + ' (exit ' + IntToStr(Result) + ')', ResultPath);
 end;
 
+{ 03 Dec 26 - RELEASE_1.1 445: a noted network-type list for the summary; '' is every type. }
+function DefaultProfiles(const P: String): String;
+begin
+  if P = '' then
+    Result := 'every type'
+  else
+    Result := P;
+end;
+
 function YesNo(B: Boolean): String;
 begin
   if B then
@@ -1767,7 +1812,8 @@ begin
   end;
   { 21 Nov 26 - SOLO 85: the doors the uninstall noted, taken as the answers. }
   if KeptDoorsUsed then
-    S := S + 'doors kept     : api ' + KeptApi + ', ssh ' + KeptSsh + ' (noted by the uninstall; not asked)' + #13#10;
+    S := S + 'doors kept     : api ' + KeptApi + ', ssh ' + KeptSsh + ' (noted by the uninstall; not asked)' + #13#10 +
+             'network types  : api ' + DefaultProfiles(KeptApiProfiles) + ', ssh ' + DefaultProfiles(KeptSshProfiles) + '   (RELEASE_1.1 445: as noted)' + #13#10;
   if SoloWasInstalled then
     S := S + 'api and ssh    : not asked on an upgrade; the install keeps what it has' + #13#10
   else
@@ -1990,6 +2036,10 @@ begin
       Extra := Extra + ' -Api';
     if ApiNetworkWanted then
       Extra := Extra + ' -ApiNetwork';
+    { 03 Dec 26 - RELEASE_1.1 445: the reload of an open API the administrator had narrowed keeps it narrowed (a control file's api=
+      wins, and is every type). }
+    if KeptDoorsUsed and (not ApiAnswered) and ApiNetworkWanted and (KeptApiProfiles <> '') then
+      Extra := Extra + ' -ApiProfiles ' + KeptApiProfiles;
     { Solo's ssh is its OWN sshd on port 4251 (SOLO 28), set up only when it is wanted (SOLO 36), from an
       OpenSSH server already installed or from the MSI beside the installer.  Its firewall rule
       (solo-ssh-firewall.ps1) is open to other computers or this-computer-only - the same shape as the
@@ -2004,6 +2054,9 @@ begin
         Extra := Extra + ' -SshScope open'
       else
         Extra := Extra + ' -SshScope restrict';
+      { 03 Dec 26 - RELEASE_1.1 445: as the API's, for an open ssh the administrator had narrowed. }
+      if KeptDoorsUsed and (not SshAnswered) and SshOpenWanted and (KeptSshProfiles <> '') then
+        Extra := Extra + ' -SshProfiles ' + KeptSshProfiles;
       Extra := Extra + ' -SshIntoSd';
     end
     else

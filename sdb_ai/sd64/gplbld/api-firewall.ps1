@@ -73,6 +73,20 @@
 # and back in without touching the firewall, and a rule for a port nothing has
 # opened yet admits nothing.  api-firewall says who MAY reach the port; sd.conf
 # says whether there is one.
+#
+# 03 Dec 26 - RELEASE_1.1 438, 442, 445, as Core (the owner, 3 Dec 2026: SD opens every network type; the administrator may narrow
+# it; SD keeps that choice through upgrade, reinstall, reload and repair; only turning the door on again reopens every network):
+#   438  -Show, -Open and -Restrict read Windows Firewall's three network profiles (Get-NetFirewallProfile, the active store, so a
+#        group policy's value is the one read) and print them, then say where Windows Firewall does not filter (off, or inbound
+#        Allow by default) and where it blocks all incoming connections (AllowInboundRules False).  Solo's API listener binds
+#        127.0.0.1 when it is LOCAL (APILOCAL=1), and a firewall that does not filter opens nothing on a loopback listener, so the
+#        "does not filter" line is printed only when the listener is on another address, or nothing listens and the rule is open
+#        to any address (the door is open; the listener follows at SD's next start).  Report only: no profile is changed.
+#   442  Write-State prints the rule's Profile.
+#   445  -Open -Profiles <Domain,Private,Public|Any> keeps the rule to those network types (the reload of a door the administrator
+#        had narrowed, solo-machine.ps1 -ApiProfiles); -Open alone is every type, as before.  -ProfileFile <path> writes the rule's
+#        network types (Any, or e.g. Domain,Private) or 'none', read-only, for the uninstaller's doors.saved.
+#        -Retarget's adoption of an old rule carries its network types too (it used to make the new rule on every type).
 
 param(
     [switch]$Open,
@@ -80,7 +94,9 @@ param(
     [switch]$Remove,
     [switch]$Show,
     [switch]$Retarget,
-    [string]$ScopeFile = ''
+    [string]$ScopeFile = '',
+    [string]$Profiles = '',      # 03 Dec 26 - RELEASE_1.1 445: with -Open only
+    [string]$ProfileFile = ''    # 03 Dec 26 - RELEASE_1.1 445: read-only, like -ScopeFile
 )
 
 $ErrorActionPreference = 'Stop'
@@ -193,6 +209,83 @@ function Write-BlockWarning {
     }
 }
 
+# 03 Dec 26 - RELEASE_1.1 445: a list of network types as one word - 'Any' (or all three), else the named ones in the order Domain,
+# Private, Public, joined by commas - or '' when the text holds anything else.  Used both to check -Profiles and to read a rule's
+# Profile ("Domain, Private"), so what -ProfileFile writes is what -Profiles takes.
+function Get-ProfileWord([string]$text) {
+    $t = @($text.Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' })
+    if ($t.Count -eq 0) { return '' }
+    if (($t.Count -eq 1) -and ($t[0] -ieq 'Any')) { return 'Any' }
+    $set = @()
+    foreach ($x in $t) {
+        $n = @(@('Domain', 'Private', 'Public') | Where-Object { $_ -ieq $x })
+        if ($n.Count -ne 1) { return '' }
+        $set += $n[0]
+    }
+    $word = @(@('Domain', 'Private', 'Public') | Where-Object { $set -contains $_ })
+    if ($word.Count -eq 3) { return 'Any' }
+    return ($word -join ',')
+}
+
+function Get-RuleProfileWord($rule) {
+    if ($null -eq $rule) { return 'none' }
+    $w = Get-ProfileWord ([string]$rule.Profile)
+    if ($w -eq '') { return ('unreadable ' + [string]$rule.Profile) }
+    return $w
+}
+
+# 03 Dec 26 - RELEASE_1.1 438: where the API listener is - 'every' (an address other than loopback: other computers' traffic can
+# arrive), 'loopback' (127.0.0.1 or ::1 only, APILOCAL=1) or 'none' (nothing listens now).
+function Get-ListenReach {
+    $l = @(Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue | ForEach-Object { [string]$_.LocalAddress })
+    if ($l.Count -eq 0) { return 'none' }
+    if (@($l | Where-Object { @('127.0.0.1', '::1') -notcontains $_ }).Count -gt 0) { return 'every' }
+    return 'loopback'
+}
+
+function Format-ProfileNames($names) {
+    $n = @($names)
+    if ($n.Count -le 1) { return ($n -join '') }
+    return ((($n[0..($n.Count - 2)]) -join ', ') + ' and ' + $n[-1])
+}
+
+# 03 Dec 26 - RELEASE_1.1 438, Core's Write-FirewallProfiles: what Windows Firewall itself does on each network type, which decides
+# before SD's rule is read.  The EFFECTIVE values (-PolicyStore ActiveStore: the default store answers NotConfigured for a setting
+# nobody set, and a Group Policy value is only in the active one).  Prints its inputs (each profile, the listener), then only the two
+# cases that change the answer.  Never changes a profile.  Solo's one difference: with NOTHING listening, "does not filter" is said
+# only when the rule is open to any address (the door is open; the listener follows at SD's next start) - a Solo whose API is off has
+# no listener and no rule, and Windows Firewall being off does not open it.
+function Write-FirewallProfiles($rule) {
+    try {
+        $profs = @(Get-NetFirewallProfile -PolicyStore ActiveStore -ErrorAction Stop)
+    }
+    catch {
+        Write-Output ('api-firewall: could not read whether Windows Firewall is on (' + $_.Exception.Message + ')')
+        return
+    }
+    $unfiltered = @()
+    $shut       = @()
+    foreach ($p in $profs) {
+        Write-Output ('  Windows Firewall, {0} networks: Enabled {1}  DefaultInboundAction {2}  AllowInboundRules {3}' -f
+                      $p.Name, $p.Enabled, $p.DefaultInboundAction, $p.AllowInboundRules)
+        if (([string]$p.Enabled -eq 'False') -or ([string]$p.DefaultInboundAction -eq 'Allow')) { $unfiltered += [string]$p.Name }
+        elseif ([string]$p.AllowInboundRules -eq 'False')                                      { $shut       += [string]$p.Name }
+    }
+    $reach = Get-ListenReach
+    $lis = @(Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue | ForEach-Object { [string]$_.LocalAddress } |
+             Sort-Object -Unique)
+    if ($lis.Count -eq 0) { Write-Output ('  API listener: none on port ' + $Port + ' now') }
+    else                  { Write-Output ('  API listener: ' + ($lis -join ', ') + ' port ' + $Port) }
+    if (($unfiltered.Count -gt 0) -and (($reach -eq 'every') -or (($reach -eq 'none') -and (Test-RuleAddrOpen $rule)))) {
+        Write-Output ('api-firewall: on ' + (Format-ProfileNames $unfiltered) + ' networks Windows Firewall does not filter, ' +
+                      "so other computers can reach the API whatever SD's rule says")
+    }
+    if ($shut.Count -gt 0) {
+        Write-Output ('api-firewall: on ' + (Format-ProfileNames $shut) + ' networks Windows Firewall blocks all incoming connections, ' +
+                      "so SD's rule lets nobody in there")
+    }
+}
+
 function Write-State($rule) {
     if ($null -eq $rule) {
         Write-Output '  rule: not present'
@@ -202,8 +295,9 @@ function Write-State($rule) {
     $addr   = ($rule | Get-NetFirewallAddressFilter).RemoteAddress
     Write-Output ('  rule: {0}  Enabled {1}  Direction {2}  Action {3}' -f
                   $rule.Name, $rule.Enabled, $rule.Direction, $rule.Action)
-    Write-Output ('        LocalPort {0}  RemoteAddress {1}' -f
-                  $filter.LocalPort, ($addr -join ', '))
+    # 03 Dec 26 - RELEASE_1.1 442: and the network types it applies on.
+    Write-Output ('        LocalPort {0}  RemoteAddress {1}  Profile {2}' -f
+                  $filter.LocalPort, ($addr -join ', '), $rule.Profile)
 }
 
 try {
@@ -223,6 +317,16 @@ try {
         else                                                      { $verdict = 'restricted' }
         [System.IO.File]::WriteAllText($ScopeFile, $verdict, [System.Text.Encoding]::ASCII)
         Write-Output ("api-firewall: current scope is " + $verdict)
+        exit 0
+    }
+
+    # 03 Dec 26 - RELEASE_1.1 445: the rule's network types, for the uninstaller's doors.saved; read-only and before the elevation
+    # gate, as -ScopeFile.  A rule on another port admits nothing here, so it is 'none' too.
+    if ($ProfileFile -ne '') {
+        $rule = Get-ApiRule
+        if (($null -eq $rule) -or (-not (Test-RulePortOk $rule))) { $word = 'none' } else { $word = Get-RuleProfileWord $rule }
+        [System.IO.File]::WriteAllText($ProfileFile, $word, [System.Text.Encoding]::ASCII)
+        Write-Output ('api-firewall: the rule''s network types are ' + $word + ' (written to ' + $ProfileFile + ')')
         exit 0
     }
 
@@ -256,6 +360,7 @@ try {
         } else {
             Write-Output 'api-firewall: state is LOCAL at the firewall - only this computer may reach the API'
         }
+        Write-FirewallProfiles $rule   # 03 Dec 26 - RELEASE_1.1 438
         exit 0
     }
 
@@ -264,6 +369,22 @@ try {
         Write-Output 'api-firewall: give exactly one of -Open, -Restrict, -Remove, -Retarget or -Show'
         exit 1
     }
+
+    # 03 Dec 26 - RELEASE_1.1 445: -Profiles goes with -Open and names Domain, Private, Public (any of them, comma-separated) or Any.
+    $profWant = 'Any'
+    if ($Profiles -ne '') {
+        if (-not $Open) {
+            Write-Output 'api-firewall: -Profiles goes with -Open only'
+            exit 2
+        }
+        $profWant = Get-ProfileWord $Profiles
+        if ($profWant -eq '') {
+            Write-Output ('api-firewall: -Profiles "' + $Profiles + '" is refused - give Domain, Private and/or Public, comma-separated, or Any')
+            exit 2
+        }
+        Write-Output ('api-firewall: -Profiles asks for ' + $profWant)
+    }
+    $narrow = ($Open -and ($profWant -ne 'Any'))
 
     # Elevation is checked only for the modes that change something, so -Show
     # stays usable from an ordinary window - which is where somebody asking
@@ -326,15 +447,18 @@ try {
         $scopeBefore = ($scope | Sort-Object) -join ','
         $enabled     = [string]$legacy.Enabled
         Write-Output "api-firewall: before - $legacyRuleName port $legacyPort, RemoteAddress $scopeBefore, Enabled $enabled"
+        # 03 Dec 26 - RELEASE_1.1 445: and the old rule's network types, which an administrator may have narrowed.
+        $profBefore  = Get-RuleProfileWord $legacy
+        Write-Output "api-firewall: before - $legacyRuleName network types $profBefore"
         $null = New-NetFirewallRule -Name $ruleName -DisplayName $displayName `
                     -Description ('Inbound TCP for the SD Core Solo API listener.  ' +
                                   'Whether anything is listening is set by APIPORT in sd.conf.') `
                     -Direction Inbound -Protocol TCP -LocalPort $Port `
-                    -Action Allow -Enabled $enabled -RemoteAddress $scope
+                    -Action Allow -Enabled $enabled -RemoteAddress $scope -Profile $legacy.Profile
         $made       = Get-ApiRule
         $madeScope  = (@(($made | Get-NetFirewallAddressFilter).RemoteAddress) | Sort-Object) -join ','
-        Write-Output "api-firewall: after  - $ruleName port $(Get-RulePort $made), RemoteAddress $madeScope, Enabled $($made.Enabled)"
-        if (($null -eq $made) -or ((Get-RulePort $made) -ne [string]$Port) -or ($madeScope -ne $scopeBefore)) {
+        Write-Output "api-firewall: after  - $ruleName port $(Get-RulePort $made), RemoteAddress $madeScope, Enabled $($made.Enabled), network types $(Get-RuleProfileWord $made)"
+        if (($null -eq $made) -or ((Get-RulePort $made) -ne [string]$Port) -or ($madeScope -ne $scopeBefore) -or ((Get-RuleProfileWord $made) -ne $profBefore)) {
             Write-Output "api-firewall: FAILED - the new rule does not read back as port $Port with the old scope; $legacyRuleName was NOT removed"
             exit 1
         }
@@ -403,7 +527,24 @@ try {
     # and remade: remaking it would lose any grouping or profile scoping an
     # administrator had applied by hand, and would leave a window with no rule.
     $rule = Get-ApiRule
-    if ($null -eq $rule) {
+    if ($narrow) {
+        # 03 Dec 26 - RELEASE_1.1 445: the administrator's narrowed network types, given back by a reload (solo-machine.ps1
+        # -ApiProfiles from doors.saved).  Made or set at those types in one call, so the rule is never open wider on the way.
+        $profList = @($profWant.Split(','))
+        if ($null -eq $rule) {
+            $null = New-NetFirewallRule -Name $ruleName -DisplayName $displayName `
+                        -Description ('Inbound TCP for the SD Core Solo API listener.  ' +
+                                      'Whether anything is listening is set by APIPORT in sd.conf.') `
+                        -Direction Inbound -Protocol TCP -LocalPort $Port `
+                        -Action Allow -Enabled True -RemoteAddress Any -Profile $profList
+            Write-Output "api-firewall: created $ruleName for port $Port, on $profWant networks only"
+        } else {
+            Set-NetFirewallRule -Name $ruleName -LocalPort $Port -Protocol TCP `
+                                -Enabled True -RemoteAddress Any -Profile $profList
+            Write-Output "api-firewall: updated $ruleName for port $Port, on $profWant networks only"
+        }
+    }
+    elseif ($null -eq $rule) {
         $null = New-NetFirewallRule -Name $ruleName -DisplayName $displayName `
                     -Description ('Inbound TCP for the SD Core Solo API listener.  ' +
                                   'Whether anything is listening is set by APIPORT in sd.conf.') `
@@ -449,11 +590,14 @@ try {
     $applied = Get-ApiRule
     $addrs   = @($applied | Get-NetFirewallAddressFilter).RemoteAddress
     $isOpen  = Test-RuleOpen $applied
+    # 03 Dec 26 - RELEASE_1.1 445: a narrowed -Open reads back as any address, enabled, on exactly the types asked for.
+    if ($narrow) { $readOk = (Test-RuleAddrOpen $applied) -and ((Get-RuleProfileWord $applied) -eq $profWant) }
+    else         { $readOk = ($isOpen -eq [bool]$Open) }
 
-    if ($isOpen -ne [bool]$Open) {
+    if (-not $readOk) {
         Write-Output ('api-firewall: FAILED - the rule was NOT changed.  Asked for ' +
-                      $(if ($Open) { 'Any' } else { $remote }) +
-                      ', the rule still reads ' + ($addrs -join ','))
+                      $(if ($Open) { 'Any' } else { $remote }) + ' on ' + $(if ($Open) { $profWant } else { 'its network types' }) +
+                      ', the rule still reads ' + ($addrs -join ',') + ' on ' + (Get-RuleProfileWord $applied))
         Write-State $applied
         exit 1
     }
@@ -461,11 +605,13 @@ try {
     if ($Open) {
         Write-Output "api-firewall: other computers MAY reach the SD API on port $Port"
         Write-BlockWarning   # 19 Nov 26 - RELEASE_1.1 317: reported, never removed (owner: "warn only")
+        if ($narrow) { Write-Output ('api-firewall: only while Windows calls the network ' + $profWant + ', as the administrator had it') }
     } else {
         Write-Output "api-firewall: the SD API is reachable FROM THIS MACHINE ONLY"
     }
 
     Write-State $applied
+    Write-FirewallProfiles $applied   # 03 Dec 26 - RELEASE_1.1 438: reported after -Open and -Restrict, never changed
     exit 0
 }
 catch {

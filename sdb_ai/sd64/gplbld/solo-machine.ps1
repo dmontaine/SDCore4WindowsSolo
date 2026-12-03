@@ -118,6 +118,14 @@
 # 18 Nov 26 - SOLO 78, the same day: both modes also listen on ::1 (Windows' ssh client tries ::1 for "localhost" and does not fall
 # back; measured, solo-sshd.ps1's header).  The verdict wants exactly {127.0.0.1, ::1} or {0.0.0.0, ::1}; a config without ::1
 # (local-v4only / open-v4only) is its mode on an upgrade and differs from it at the doors, so both write it again.
+#
+# 03 Dec 26 - RELEASE_1.1 445, as Core (the owner, 3 Dec 2026: SD opens every network type; the administrator may narrow it; SD keeps
+# that choice through upgrade, reinstall, reload and repair; only turning the door on again reopens every network).  Remove with Keep
+# notes each OPEN door's network types in doors.saved (api.profiles= / ssh.profiles=, read with the firewall scripts' -ProfileFile);
+# a reload passes them back as -ApiProfiles / -SshProfiles, and Install gives them to -Open -Profiles, so a narrowed door comes back
+# narrowed.  A note with no such line (an older uninstall) is every type.  An UPGRADE never runs -Open or -Restrict (the API rule only
+# has its port moved, -Retarget; the ssh rule is "left as it is"), so it cannot widen a narrowed rule.  The doors (-Action Doors) are
+# the administrator turning a door on, so -Open there is every type, as before.
 
 param(
     [ValidateSet('Install', 'Upgrade', 'Remove', 'Doors')] [string]$Action = 'Install',
@@ -138,7 +146,12 @@ param(
     [switch]$KeepHostKey,
     # 03 Dec 26 - RELEASE_1.1 432: Install only.  The installer's reload question was answered "start clean", so a kept host key
     # pair is removed and a new one made, as on Linux Solo.
-    [switch]$NewHostKey
+    [switch]$NewHostKey,
+    # 03 Dec 26 - RELEASE_1.1 445: Install only, from a reload of kept data whose doors.saved noted an open door narrowed by the
+    # administrator (api.profiles= / ssh.profiles=): the network types the open rule keeps (api-firewall.ps1 / solo-ssh-firewall.ps1
+    # -Open -Profiles).  Empty: every type, as an install always made it.
+    [string]$ApiProfiles = '',
+    [string]$SshProfiles = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -1242,9 +1255,25 @@ try {
                 elseif ($l -cmatch '^ssh mode: (off|local|open|notsetup)$') { $doorSsh = $Matches[1] }
             }
             if ($doorSsh -ceq 'notsetup') { $doorSsh = 'off' }
+            # 03 Dec 26 - RELEASE_1.1 445: an OPEN door's network types, from its rule, before the rules go below.  Only a word the
+            # firewall script can take back is noted; anything else is a warning and the door comes back on every type.
+            $profNote = ''
+            foreach ($pd in @(@{ door = 'api'; word = $doorApi; script = 'api-firewall.ps1' }, @{ door = 'ssh'; word = $doorSsh; script = 'solo-ssh-firewall.ps1' })) {
+                if ($pd.word -cne 'open') { continue }
+                $pfTmp = Join-Path $env:TEMP ('sd-solo-' + $pd.door + '-profiles.txt')
+                Remove-Item -LiteralPath $pfTmp -Force -ErrorAction SilentlyContinue
+                $null = Invoke-Shipped $pd.script @('-ProfileFile', $pfTmp)
+                $pw = ''
+                try { $pw = ([IO.File]::ReadAllText($pfTmp)).Trim() } catch { $pw = '' }
+                Remove-Item -LiteralPath $pfTmp -Force -ErrorAction SilentlyContinue
+                if ($pw -cmatch '^(Any|Domain|Private|Public|Domain,Private|Domain,Public|Private,Public)$') { $profNote += ($pd.door + '.profiles=' + $pw + "`r`n") }
+                else { Note ('  WARN  the ' + $pd.door + ' rule''s network types were not read ("' + $pw + '"): a reload opens it on every type') }
+            }
             if (($doorApi -ne '') -and ($doorSsh -ne '')) {
-                [IO.File]::WriteAllText($doorsNote, ('api=' + $doorApi + "`r`n" + 'ssh=' + $doorSsh + "`r`n"), [Text.Encoding]::ASCII)
+                [IO.File]::WriteAllText($doorsNote, ('api=' + $doorApi + "`r`n" + 'ssh=' + $doorSsh + "`r`n") + $profNote, [Text.Encoding]::ASCII)
                 Note ('  PASS  kept: the API is ' + $doorApi + ' and ssh is ' + $doorSsh + '; a reinstall that reloads your data keeps them so (' + $doorsNote + ')')
+                # Read back, not echoed: what the reload will find.
+                foreach ($nl in @([IO.File]::ReadAllLines($doorsNote))) { Note ('  doors.saved: ' + $nl) }
             }
             else { Note ('  WARN  not noted (api "' + $doorApi + '", ssh "' + $doorSsh + '"): a reinstall will ask about them') }
         }
@@ -1266,7 +1295,10 @@ try {
     if ($Action -ne 'Upgrade') {
         Note ''
         Note '--- API firewall rule'
-        if ($Action -eq 'Install' -and $Api -and $ApiNetwork) { $c = Invoke-Shipped 'api-firewall.ps1' @('-Open') }
+        # 03 Dec 26 - RELEASE_1.1 445: a reload's narrowed network types go with -Open (-ApiProfiles; empty is every type).
+        $apiOpenArgs = @('-Open')
+        if ($ApiProfiles -ne '') { $apiOpenArgs += @('-Profiles', $ApiProfiles) }
+        if ($Action -eq 'Install' -and $Api -and $ApiNetwork) { $c = Invoke-Shipped 'api-firewall.ps1' $apiOpenArgs }
         elseif ($Action -eq 'Install' -and $Api) { $c = Invoke-Shipped 'api-firewall.ps1' @('-Restrict') }
         else { $c = Invoke-Shipped 'api-firewall.ps1' @('-Remove') }
         if ($c -ne 0) { Fail ('api-firewall.ps1 exited ' + $c) }
@@ -1410,8 +1442,11 @@ try {
             }
             Register-SshTask $sshListen
             if ($Action -eq 'Install' -and $SshScope -ne 'leave') {
-                # The one admin step Solo's ssh still has.
-                $c = Invoke-Shipped 'solo-ssh-firewall.ps1' @($(if ($SshScope -eq 'open') { '-Open' } else { '-Restrict' }))
+                # The one admin step Solo's ssh still has.  03 Dec 26 - RELEASE_1.1 445: a reload's narrowed network types go with
+                # -Open (-SshProfiles; empty is every type).
+                $sshFwArgs = @($(if ($SshScope -eq 'open') { '-Open' } else { '-Restrict' }))
+                if (($SshScope -eq 'open') -and ($SshProfiles -ne '')) { $sshFwArgs += @('-Profiles', $SshProfiles) }
+                $c = Invoke-Shipped 'solo-ssh-firewall.ps1' $sshFwArgs
                 if ($c -ne 0) { Fail ('solo-ssh-firewall.ps1 exited ' + $c) }
             }
             elseif ($Action -eq 'Upgrade') {

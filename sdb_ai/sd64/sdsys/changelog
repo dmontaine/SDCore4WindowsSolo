@@ -2,6 +2,14 @@ After WS2.0-0 - SD Core Solo for Windows, in progress
 ----------------------------------------------------
 Changes since WS2.0-0.  NOTHING IN THIS SECTION HAS BEEN RELEASED.
 
+3 Dec 26   WHO CAN REACH SSH AND THE API IS REPORTED IN FULL, AND KEPT.
+
+             What        - The reports of who may reach ssh and the API say where Windows Firewall does not filter or
+                           blocks all incoming, and name any Block rule that wins over Solo's own.
+                         - If you close ssh or the API on some types of network, an uninstall that keeps your data and
+                           the reinstall that follows keep them closed there.
+             Why         - Each makes what Solo reports and does match what other computers can actually reach.
+
 3 Dec 26   REMOTE SSH AND THE REMOTE API ARE OPENED ON EVERY TYPE OF NETWORK.
 
              What        - Turning remote ssh or remote API access on now also widens a firewall rule that was set to
