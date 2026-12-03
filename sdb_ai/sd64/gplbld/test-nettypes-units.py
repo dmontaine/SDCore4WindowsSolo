@@ -22,7 +22,8 @@ FILES = {
 EXPECTED = 8
 ALLPROF = "return (($p -eq 'Any') -or (($p -match 'Domain') -and ($p -match 'Private') -and ($p -match 'Public')))"
 OPEN = "return (([string]$rule.Enabled -eq 'True') -and ($addrs -contains 'Any') -and (Test-RuleAllProfiles $rule))"
-ADDR = "return (([string]$rule.Enabled -eq 'True') -and (@(($rule | Get-NetFirewallAddressFilter).RemoteAddress) -contains 'Any'))"
+# 03 Dec 26 - RELEASE_1.1 447, as Core: any address but this computer's own is open (a rule narrowed by address is not shut)
+ADDR = "return (@(@(($rule | Get-NetFirewallAddressFilter).RemoteAddress) | Where-Object { ($_ -notlike '127.*') -and ($_ -ne '::1') }).Count -gt 0)"
 SCOPE = "elseif (Test-RuleAddrOpen $rule)                          { $verdict = 'open' }"
 
 
@@ -63,6 +64,7 @@ MUTANTS = [
     ("api open is address only again", "api", OPEN, "return (($addrs -contains 'Any') -and (Test-RuleAllProfiles $rule))"),
     ("a new ssh rule takes Windows' default", "ssh", "-Action Allow -Enabled True -RemoteAddress $remote -Profile Any", "-Action Allow -Enabled True -RemoteAddress $remote"),
     ("the installer's API read wants every type", "api", SCOPE, "elseif (Test-RuleOpen $rule)                              { $verdict = 'open' }"),
+    ("a rule narrowed by address reads shut again", "ssh", ADDR, "return (@(($rule | Get-NetFirewallAddressFilter).RemoteAddress) -contains 'Any')"),
     ("Private alone counts as every type", "api", "-and ($p -match 'Public')))", "))"),
 ]
 

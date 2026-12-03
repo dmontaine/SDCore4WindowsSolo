@@ -113,7 +113,10 @@ function Get-Scope([string]$DisplayName, [int]$Port) {
         $rule = $null
         foreach ($x in $fw.Rules) { if ($x.Name -eq $DisplayName -and $x.Direction -eq 1) { $rule = $x; break } }
         if ($null -eq $rule -or $rule.Protocol -ne 6 -or [string]$rule.LocalPorts -ne [string]$Port) { return 'none' }
-        if (@(([string]$rule.RemoteAddresses) -split ',') -contains '*') { return 'open' }
+        # 03 Dec 26 - RELEASE_1.1 447, as the firewall scripts' Test-RuleAddrOpen: an enabled rule open to ANY address other than this
+        # computer's own is open (COM spells one '127.0.0.1/255.255.255.255'); it was '*' only, so a rule narrowed by address read local.
+        if (-not $rule.Enabled) { return 'restricted' }
+        if (@(@(([string]$rule.RemoteAddresses) -split ',') | Where-Object { ($_ -ne '') -and ($_ -notlike '127.*') -and ($_ -notlike '::1*') }).Count -gt 0) { return 'open' }
         return 'restricted'
     } catch { return '' }
 }

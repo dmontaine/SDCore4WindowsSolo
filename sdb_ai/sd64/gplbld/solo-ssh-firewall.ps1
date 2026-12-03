@@ -107,7 +107,14 @@ function Test-RuleOpen($rule) {
 # open, so it keeps "open to any address".  -Show and the -Open read-back use Test-RuleOpen.  A disabled rule is open to nobody.
 function Test-RuleAddrOpen($rule) {
     if ($null -eq $rule) { return $false }
-    return (([string]$rule.Enabled -eq 'True') -and (@(($rule | Get-NetFirewallAddressFilter).RemoteAddress) -contains 'Any'))
+    if ([string]$rule.Enabled -ne 'True') { return $false }
+    # 03 Dec 26 - RELEASE_1.1 447, as Core: ANY address other than this computer's own is open to someone (was "Any" only).
+    return (@(@(($rule | Get-NetFirewallAddressFilter).RemoteAddress) | Where-Object { ($_ -notlike '127.*') -and ($_ -ne '::1') }).Count -gt 0)
+}
+
+# 03 Dec 26 - RELEASE_1.1 447: open to some addresses only.
+function Test-RuleSomeAddrs($rule) {
+    return ((Test-RuleAddrOpen $rule) -and -not (@(($rule | Get-NetFirewallAddressFilter).RemoteAddress) -contains 'Any'))
 }
 
 # 03 Dec 26 - RELEASE_1.1 445: a list of network types as one word - 'Any' (or all three), else the named ones in the order Domain,
@@ -279,10 +286,17 @@ try {
         } elseif (Test-RuleOpen $rule) {
             Write-Output ('solo-ssh-firewall: state is ON - other computers may reach ssh port ' + $Port + ', on every type of network')
             Write-SshBlockWarning   # 03 Dec 26 - RELEASE_1.1 442: unless a Block rule says otherwise, and then it is named
+        } elseif (Test-RuleSomeAddrs $rule) {
+            # 03 Dec 26 - RELEASE_1.1 447, as Core: narrowed by address (Linux's "ON for some addresses only").
+            Write-Output ('solo-ssh-firewall: state is ON for some addresses only - other computers at ' +
+                          (@(($rule | Get-NetFirewallAddressFilter).RemoteAddress) -join ',') + ' may reach ssh port ' + $Port +
+                          '; turning remote ssh on opens it to every address, on every type of network')
+            Write-SshBlockWarning
         } elseif (Test-RuleAddrOpen $rule) {
             # 03 Dec 26 - RELEASE_1.1 437: any address, but not every network type.
             Write-Output ('solo-ssh-firewall: state is OFF on some networks - other computers may reach ssh port ' + $Port +
                           ' only while Windows calls the network ' + [string]$rule.Profile + '; turning remote ssh on opens it on every type of network')
+            Write-SshBlockWarning
         } else {
             Write-Output ('solo-ssh-firewall: state is LOCAL - only this computer may reach ssh port ' + $Port)
         }
