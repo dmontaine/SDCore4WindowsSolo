@@ -21,7 +21,8 @@
 #            rules are left as they are; the API one only has its port moved).
 #   Remove   both tasks, the sshd it started, both firewall rules, and any old
 #            system-sshd block.  Microsoft's own OpenSSH rule for port 22 is
-#            never touched: it is the full product's.
+#            never touched: it is the full product's.  With Keep (-KeepHostKey)
+#            the two firewall rules stay as they are (SOLO 96).
 #   All three, 18 Nov 26 (P-0288): the Application event log source sd-audit is
 #            registered on Install and Upgrade and removed on Remove (best effort).
 #
@@ -126,6 +127,12 @@
 # narrowed.  A note with no such line (an older uninstall) is every type.  An UPGRADE never runs -Open or -Restrict (the API rule only
 # has its port moved, -Retarget; the ssh rule is "left as it is"), so it cannot widen a narrowed rule.  The doors (-Action Doors) are
 # the administrator turning a door on, so -Open there is every type, as before.
+#
+# 03 Dec 26 - SOLO 96, as Linux Solo (its uninstaller keeps its rules at Keep; the owner, 21 Nov 2026, mail 2026-11-21T2150: "if they
+# have saved accounts and data that that includes leaving the port as it is as they are probably going to reinstall").  Remove with
+# Keep (-KeepHostKey) leaves the API rule and the ssh rule exactly as they are; with nothing listening on 4249 or 4251 after the
+# uninstall, a rule admits nothing.  The reinstall that reloads sets them from doors.saved, updating a rule in place (both scripts are
+# idempotent).  Remove with Delete takes both rules away, as before.  The ssh guard's lock-out rules still go with its task.
 
 param(
     [ValidateSet('Install', 'Upgrade', 'Remove', 'Doors')] [string]$Action = 'Install',
@@ -1300,6 +1307,11 @@ try {
         if ($ApiProfiles -ne '') { $apiOpenArgs += @('-Profiles', $ApiProfiles) }
         if ($Action -eq 'Install' -and $Api -and $ApiNetwork) { $c = Invoke-Shipped 'api-firewall.ps1' $apiOpenArgs }
         elseif ($Action -eq 'Install' -and $Api) { $c = Invoke-Shipped 'api-firewall.ps1' @('-Restrict') }
+        elseif ($Action -eq 'Remove' -and $KeepHostKey) {
+            # 03 Dec 26 - SOLO 96: Keep leaves the rule as it is (the owner, 21 Nov 2026: "leaving the port as it is").
+            Note '  kept: the API firewall rule is left as it is (Keep)'
+            $c = Invoke-Shipped 'api-firewall.ps1' @('-Show')
+        }
         else { $c = Invoke-Shipped 'api-firewall.ps1' @('-Remove') }
         if ($c -ne 0) { Fail ('api-firewall.ps1 exited ' + $c) }
     }
@@ -1407,8 +1419,16 @@ try {
     }
     if ($Action -eq 'Remove') {
         Remove-SshTask
-        $c = Invoke-Shipped 'solo-ssh-firewall.ps1' @('-Remove')
-        if ($c -ne 0) { Fail ('solo-ssh-firewall.ps1 -Remove exited ' + $c) }
+        if ($KeepHostKey) {
+            # 03 Dec 26 - SOLO 96: Keep leaves the ssh rule as it is, as the API's above.
+            Note '  kept: the ssh firewall rule is left as it is (Keep)'
+            $c = Invoke-Shipped 'solo-ssh-firewall.ps1' @('-Show')
+            if ($c -ne 0) { Fail ('solo-ssh-firewall.ps1 -Show exited ' + $c) }
+        }
+        else {
+            $c = Invoke-Shipped 'solo-ssh-firewall.ps1' @('-Remove')
+            if ($c -ne 0) { Fail ('solo-ssh-firewall.ps1 -Remove exited ' + $c) }
+        }
     }
     else {
         # 06 Oct 26 - SOLO 36: Install: only when the installer asked for it (-SshIntoSd; the user's choice, or the

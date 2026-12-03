@@ -88,7 +88,7 @@
   },
   "sys.param": {
    "chunks": 60,
-   "sha256": "09cdc65d5c927d6c2c9ec605041216a205c9e484aa2ad917d794ae980382d08c"
+   "sha256": "7a3fa2334d679fd728c4cccd40cab9efa30058f3dcd477f0dcb69f87ce746195"
   },
   "sys.releases": {
    "chunks": 1,
@@ -176,7 +176,7 @@
   },
   "reference/system.md": {
    "chunks": 61,
-   "sha256": "f6b666fca72ca52bb14a32593db1c96868ffa7d8a257d2fa6a384fa2f303a897",
+   "sha256": "0a512da470267fe74c351c2f2c63053e44d3b8722d70f34ddb032019dec7734d",
    "words": 1200
   },
   "reference/tcl-keywords.md": {

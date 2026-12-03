@@ -2235,7 +2235,9 @@ end;
 
 { 16 Nov 26 - SOLO 72: THE QUESTION IS ASKED FIRST, at usUninstall before anything is removed, because the machine step that
   runs there needs the answer: Keep keeps Solo's ssh host key (solo-machine.ps1 -KeepHostKey).  OfferDataRemoval acts on it at
-  usPostUninstall, as before.  Keep is the answer until the question is answered. }
+  usPostUninstall, as before.  Keep is the answer until the question is answered.
+  03 Dec 26 - SOLO 96: Keep also leaves Solo's firewall rules (solo-machine.ps1 Remove with -KeepHostKey), as Linux Solo; the
+  dialog says so. }
 procedure AskDataChoice;
 var
   Root: String;
@@ -2251,6 +2253,7 @@ begin
       Root + #13#10#13#10 +
       'Keep leaves your account sduser with its data, sd.conf, your passwords, the audit trail, the TLS and ssh ' +
       'keys, the list of denied commands, the documentation PDFs and your settings. A new installation offers them back.' + #13#10#13#10 +
+      'Keep also leaves the firewall rules for ports 4249 and 4251.' + #13#10#13#10 +
       'Keep removes these: the system files, GLOBAL.BP.OUT and the install logs.' + #13#10#13#10 +
       'Delete removes the whole folder, for good.');
   DataChoseDelete := ChoseDelete;

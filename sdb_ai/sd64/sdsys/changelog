@@ -2,6 +2,14 @@ After WS2.0-0 - SD Core Solo for Windows, in progress
 ----------------------------------------------------
 Changes since WS2.0-0.  NOTHING IN THIS SECTION HAS BEEN RELEASED.
 
+3 Dec 26   AN UNINSTALL THAT KEEPS YOUR DATA LEAVES SOLO'S FIREWALL RULES.
+
+             What        - Keep leaves the firewall rules for the API (4249) and for Solo's ssh (4251) as they are; the
+                           Keep or Delete question says so.  Delete still removes them.  The reinstall that reloads
+                           your data sets them from the noted doors, as before.
+             Why         - You will probably install again (owner, 21 Nov 2026), and SD Core Solo for Linux does
+                           the same.
+
 3 Dec 26   WHO CAN REACH SSH AND THE API IS REPORTED IN FULL, AND KEPT.
 
              What        - The reports of who may reach ssh and the API say where Windows Firewall does not filter or
