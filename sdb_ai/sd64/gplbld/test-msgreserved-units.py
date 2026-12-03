@@ -173,8 +173,9 @@ FREE_BOTH_SIDES = ("10175",)
 # must stay absent here.  29 Nov 26 Windows port - from Linux Solo ebfbf2f (S.314): 12815 and 12818 (Linux 11810, 11813)
 # went with the typed-name step of the confirm box (the owner: "drop the typed names").  Linux's guard keeps a longer
 # RETIRED set of its own; this table starts with the two this carry deleted.  Add a number here in the change that
-# deletes its file.
-RETIRED = {"12815", "12818"}
+# deletes its file.  3 Dec 26 Windows port - from Linux 0f2786a (S.338, RELEASE_1.1 452): 12194 (Linux 11189), which only
+# Core's test app tool_tktest printed and Solo never had, went as an orphan (the owner accepted the removal: "Accept them all").
+RETIRED = {"12815", "12818", "12194"}
 
 # An id we expect to be PRESENT, so that "10174 is absent" is known to mean
 # absent rather than "this script is looking at nothing".  Its neighbour.
