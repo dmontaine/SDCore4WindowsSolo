@@ -2,6 +2,14 @@ After WS2.0-0 - SD Core Solo for Windows, in progress
 ----------------------------------------------------
 Changes since WS2.0-0.  NOTHING IN THIS SECTION HAS BEEN RELEASED.
 
+3 Dec 26   REMOTE.API AND REMOTE.SSH SAY WHEN A DOOR IS OPEN ON SOME TYPES OF NETWORK ONLY.
+
+             What        - When you have taken some network types off a door's firewall rule (Public, say),
+                           remote.api and remote.ssh with no word, and tool.remote, now say "open only while Windows
+                           calls the network Domain or Private: on other types of network only this computer can
+                           connect" instead of plain "open".
+             Why         - So the report matches what other computers can actually reach, as SD Core for Windows'.
+
 3 Dec 26   DELETING A PROGRAM DELETES ITS COMPILED CODE AND CATALOG ENTRIES TOO.
 
              What        - DELETE of a program in a program file (bp, any .bp, or one with .out beside it) also deletes

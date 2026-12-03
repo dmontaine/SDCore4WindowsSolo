@@ -121,6 +121,30 @@ function Get-Scope([string]$DisplayName, [int]$Port) {
     } catch { return '' }
 }
 
+# 03 Dec 26 - RELEASE_1.1 448, as SD Core's "OFF on some networks" (440, 447).  An open door's rule may cover only some of the
+# network types Windows knows (the administrator took Public off, say), and then other computers reach it only while Windows calls
+# the network one of those.  The rule's Profiles bitmask, read through the COM object as Get-Scope (no CIM in -Show): 1 Domain,
+# 2 Private, 4 Public; all three (or the all-bits value) is 'every'.  '' when it cannot be read.  A separate line ("api networks:",
+# "ssh networks:"), so the "mode:" lines solo-machine.ps1's Keep note reads are unchanged.
+function Get-Profiles([string]$DisplayName) {
+    try {
+        $fw = New-Object -ComObject HNetCfg.FwPolicy2
+        foreach ($x in $fw.Rules) {
+            if ($x.Name -eq $DisplayName -and $x.Direction -eq 1) {
+                $p = [int64]$x.Profiles
+                if (($p -band 7) -eq 7) { return 'every' }
+                $n = @()
+                if ($p -band 1) { $n += 'Domain' }
+                if ($p -band 2) { $n += 'Private' }
+                if ($p -band 4) { $n += 'Public' }
+                if ($n.Count -eq 0) { return '' }
+                return ($n -join ' or ')
+            }
+        }
+        return ''
+    } catch { return '' }
+}
+
 # 19 Nov 26 - RELEASE_1.1 317 (SD Core's sit7; owner: "warn only").  An enabled inbound BLOCK rule beats Solo's own rule: Windows
 # makes one when somebody presses Cancel at its "allow sdwind through?" alert.  Reported, never removed (it may be the user's
 # own): one "api blocked:" line per rule that covers this install's sdwind.exe (the API listener) or names TCP port $Port.  The
@@ -189,6 +213,7 @@ function Show-Doors {
         $mode = if (-not $on) { 'off' } elseif ($scope -eq 'open') { 'open' } else { 'local' }
         Write-Output ('api mode: ' + $mode)
         if ($mode -eq 'open') { Get-ApiBlocks $ApiPort }   # 19 Nov 26 - RELEASE_1.1 317: open, unless a Block rule says otherwise
+        if ($mode -eq 'open') { Write-Output ('api networks: ' + (Get-Profiles 'SD Core Solo API (SDClient)')) }   # 03 Dec 26 - RELEASE_1.1 448
     }
     Write-Output ('api listening: ' + $(if (Test-Listening $ApiPort) { 'yes' } else { 'no' }))
 
@@ -212,6 +237,7 @@ function Show-Doors {
         $scope = Get-Scope 'SD Core Solo ssh (port 4251)' $SshPort
         $listen = Get-SshConfigListen
         Write-Output ('ssh mode: ' + $(if ($scope -eq 'open' -and $listen -notlike 'local*') { 'open' } else { 'local' }))
+        if ($scope -eq 'open' -and $listen -notlike 'local*') { Write-Output ('ssh networks: ' + (Get-Profiles 'SD Core Solo ssh (port 4251)')) }   # 03 Dec 26 - RELEASE_1.1 448
     }
     Write-Output ('ssh listening: ' + $(if (Test-Listening $SshPort) { 'yes' } else { 'no' }))
     Write-Output ('ssh listen: ' + $(switch -regex (Get-SshConfigListen) { '^local$' { '127.0.0.1 and ::1 only' } '^open$' { '0.0.0.0 and ::1' }

@@ -6552,6 +6552,15 @@ cited by: `sl_guard`
 
 cited by: `sl_guard`
 
+### msg:12732
+> kind=message tier=reference since=- src=sdsys/messages/12732:1#dc2b1bba
+
+```
+%1 is open only while Windows calls the network %2: on other types of network only this computer can connect (port %3)
+```
+
+cited by: `remotedoor`
+
 ### msg:12733
 > kind=message tier=reference since=- src=sdsys/messages/12733:1#4d091a03
 

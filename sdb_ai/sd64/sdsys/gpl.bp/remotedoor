@@ -4,6 +4,8 @@
 * it and/or modify it under the terms of the GNU General Public License, version 3 or later.
 *
 * START-HISTORY:
+* 03 Dec 26 SD Core Solo - RELEASE_1.1 448, as SD Core's "OFF on some networks": an open door whose rule covers only some network types
+*           (solo-doors.ps1 "api networks:" / "ssh networks:", from the rule's Profiles) says which (12732) instead of plain "open" (15968).
 * 19 Nov 26 SD Core Solo - RELEASE_1.1 317 (owner: "warn only"): with the API open, each Windows firewall Block rule that stops it
 *           (solo-doors.ps1 -Show's "api blocked:" lines) is named with 12990, and the status is a failure; nothing removes a rule.
 * 18 Nov 26 SD Core Solo - SOLO 78 (audit P-4455): the description says LOCAL is the 127.0.0.1 listen address for both doors (ssh's
@@ -138,7 +140,7 @@ show:
    both = ps_script_out(ps, @true)
    rc = field(both, @fm, 1)
    out = field(both, @fm, 2, 99999)
-   mode = '' ; listening = '' ; helper.ok = @false ; doors.dir = '' ; lastl = '' ; blocked = ''
+   mode = '' ; listening = '' ; helper.ok = @false ; doors.dir = '' ; lastl = '' ; blocked = '' ; nets = ''
    for i = 1 to dcount(out, @fm)
       ln = trim(out<i>)
       if ln # '' then lastl = ln
@@ -146,6 +148,7 @@ show:
       val = trim(ln[index(ln, ':', 1) + 1, 99999])
       if key = door : ' blocked' then blocked<-1> = val            ;* 19 Nov 26 - RELEASE_1.1 317: a firewall Block rule, named
       if key = door : ' mode' then mode = val
+      if key = door : ' networks' then nets = val                ;* 03 Dec 26 - RELEASE_1.1 448: every, '' or e.g. Domain or Private
       if key = door : ' listening' then listening = val
       if key = 'doors helper' then helper.ok = (val = 'yes')
       if key = 'doors dir' then doors.dir = val
@@ -168,6 +171,8 @@ report:
          display sysmsg(12984)                                    ;* ssh is not set up on this computer ...
       case mode = 'local'
          display sysmsg(15969, dname, port)                       ;* %1 is local: only this computer can connect (port %2)
+      case mode = 'open' and nets # '' and nets # 'every'
+         display sysmsg(12732, dname, nets, port)                 ;* %1 is open only while Windows calls the network %2: ... (port %3)
       case mode = 'open'
          display sysmsg(15968, dname, port)                       ;* %1 is open: other computers can connect (port %2)
       case 1
