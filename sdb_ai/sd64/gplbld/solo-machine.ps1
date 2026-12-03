@@ -3,7 +3,7 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File solo-machine.ps1
 #       -Action Install|Upgrade|Remove -ForUser <DOMAIN\user> -AppDir <dir>
 #       -Result <file> [-Api] [-ApiNetwork] [-SshScope open|restrict|leave]
-#       [-SshIntoSd]
+#       [-SshIntoSd] [-NewHostKey]     (03 Dec 26, RELEASE_1.1 432: Install after "start clean" - a new ssh host key)
 #
 # Started by sd-solo.iss through ONE UAC prompt (ShellExec 'runas'), never by
 # hand.  Exit 0 every step passed, 1 a step failed, 2 refused (not elevated, or
@@ -135,7 +135,10 @@ param(
     [string]$SshMsi = '',
     # 16 Nov 26 - SOLO 72 (Linux Solo 6d53db4, S.234 N9): Remove only.  The uninstaller's Keep was chosen, so Solo's ssh host
     # key pair stays in the admin-only machine folder for a reinstall (solo-sshd.ps1 -Uninstall -KeepHostKey).
-    [switch]$KeepHostKey
+    [switch]$KeepHostKey,
+    # 03 Dec 26 - RELEASE_1.1 432: Install only.  The installer's reload question was answered "start clean", so a kept host key
+    # pair is removed and a new one made, as on Linux Solo.
+    [switch]$NewHostKey
 )
 
 $ErrorActionPreference = 'Stop'
@@ -1359,6 +1362,17 @@ try {
 
     Note ''
     Note ('--- ssh: SD Core Solo''s own sshd, port ' + $SshPort)
+    # 03 Dec 26 - RELEASE_1.1 432 (deviation record row 27, a choice, not OS): a reinstall that answered "start clean" to the kept data
+    # gets a NEW ssh host key, as Linux Solo's start clean does.  The pair the uninstaller's Keep left in the machine folder goes now,
+    # whether or not ssh is chosen this time, so an old key is never reused later either; solo-sshd.ps1 -Install makes a new one.
+    if ($Action -eq 'Install' -and $NewHostKey) {
+        $oldKey = Join-Path $MachineSshDir 'ssh_host_ed25519_key'
+        $had = (Test-Path -LiteralPath $oldKey) -or (Test-Path -LiteralPath ($oldKey + '.pub'))
+        Remove-Item -LiteralPath $oldKey, ($oldKey + '.pub') -Force -ErrorAction SilentlyContinue
+        if ((Test-Path -LiteralPath $oldKey) -or (Test-Path -LiteralPath ($oldKey + '.pub'))) { Fail ('start clean: the old ssh host key in ' + $MachineSshDir + ' could not be removed') }
+        elseif ($had) { Note ('  start clean: the old ssh host key in ' + $MachineSshDir + ' was removed; a new one is made') }
+        else { Note '  start clean: no old ssh host key was there' }
+    }
     if ($Action -eq 'Remove') {
         Remove-SshTask
         $c = Invoke-Shipped 'solo-ssh-firewall.ps1' @('-Remove')

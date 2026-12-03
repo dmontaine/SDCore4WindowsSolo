@@ -2,6 +2,15 @@ After WS2.0-0 - SD Core Solo for Windows, in progress
 ----------------------------------------------------
 Changes since WS2.0-0.  NOTHING IN THIS SECTION HAS BEEN RELEASED.
 
+3 Dec 26   TWO BEHAVIOURS NOW MATCH SD CORE SOLO FOR LINUX.
+
+             What        - SPOOLER in sd.conf is the print command a job is handed to, with Linux's arguments
+                           (-n copies, -d printer, -t banner, -o options).  Empty is still the Windows default printer,
+                           and a value that is no command is still a printer name, so a WS2.0-0 setting keeps working.
+                         - A reinstall that answers "start clean" to the kept data makes a new ssh host key, as a
+                           Delete does; only a reload keeps the old one.
+             Why         - Each was a difference from SD Core Solo for Linux that Windows did not need.
+
 30 Nov 26  SSH SIGN-IN TO SOLO WORKS WHATEVER SHELL THE SSH SERVER IS SET TO USE.
 
              What        - Solo's own ssh server starts SD Core Solo by the program's short form (for

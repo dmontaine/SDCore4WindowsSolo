@@ -2008,6 +2008,9 @@ begin
     end
     else
       Extra := Extra + ' -SshScope leave';
+    { 03 Dec 26 - RELEASE_1.1 432: kept data found and "start clean" chosen - the kept ssh host key goes and a new one is made. }
+    if KeptWasFound and (ReloadPage.SelectedValueIndex = 1) then
+      Extra := Extra + ' -NewHostKey';
     Code := RunMachineStep('Install', Extra);
   end;
   { 19 Nov 26 - S.274: the kept jobs' result, for the finish page (MachineJobsLine). }
