@@ -72,10 +72,26 @@ function Test-RulePortOk($rule) {
 # ONE PLACE DECIDES OPEN OR SHUT: -ScopeFile, -Show and the read-back verdict below all come
 # here, so the three cannot disagree.  A LIST, NOT A SCALAR - RemoteAddress can hold several
 # entries - and a missing rule is not open.
+# 03 Dec 26 - RELEASE_1.1 437, as Core (owner, 3 Dec 2026: "ssh and the api need to be accessible remotely ... the behavior needs to
+# be the same between linux and windows").  OPEN IS EVERY NETWORK TYPE TOO: any address on fewer profiles than Domain, Private and
+# Public is not open (Linux's "local and remote" opens the port with no network-type limit).
+function Test-RuleAllProfiles($rule) {
+    if ($null -eq $rule) { return $false }
+    $p = [string]$rule.Profile
+    return (($p -eq 'Any') -or (($p -match 'Domain') -and ($p -match 'Private') -and ($p -match 'Public')))
+}
+
 function Test-RuleOpen($rule) {
     if ($null -eq $rule) { return $false }
     $addrs = ($rule | Get-NetFirewallAddressFilter).RemoteAddress
-    return ($addrs -contains 'Any')
+    return (([string]$rule.Enabled -eq 'True') -and ($addrs -contains 'Any') -and (Test-RuleAllProfiles $rule))
+}
+
+# 03 Dec 26 - RELEASE_1.1 437 (Fable's network audit, D2), as Core: -ScopeFile answers the installer, which must never shut what is
+# open, so it keeps "open to any address".  -Show and the -Open read-back use Test-RuleOpen.  A disabled rule is open to nobody.
+function Test-RuleAddrOpen($rule) {
+    if ($null -eq $rule) { return $false }
+    return (([string]$rule.Enabled -eq 'True') -and (@(($rule | Get-NetFirewallAddressFilter).RemoteAddress) -contains 'Any'))
 }
 
 function Write-State($rule) {
@@ -98,7 +114,7 @@ try {
     if ($ScopeFile -ne '') {
         $rule = Get-SshPortRule
         if (($null -eq $rule) -or (-not (Test-RulePortOk $rule))) { $verdict = 'none' }
-        elseif (Test-RuleOpen $rule)                              { $verdict = 'open' }
+        elseif (Test-RuleAddrOpen $rule)                          { $verdict = 'open' }
         else                                                      { $verdict = 'restricted' }
         [System.IO.File]::WriteAllText($ScopeFile, $verdict, [System.Text.Encoding]::ASCII)
         Write-Output ('solo-ssh-firewall: current scope is ' + $verdict)
@@ -115,7 +131,11 @@ try {
                           (Get-RulePort $rule) + ' and Solo''s ssh is on port ' + $Port +
                           ', so only this computer may reach it')
         } elseif (Test-RuleOpen $rule) {
-            Write-Output ('solo-ssh-firewall: state is ON - other computers on your network may reach ssh port ' + $Port)
+            Write-Output ('solo-ssh-firewall: state is ON - other computers may reach ssh port ' + $Port + ', on every type of network')
+        } elseif (Test-RuleAddrOpen $rule) {
+            # 03 Dec 26 - RELEASE_1.1 437: any address, but not every network type.
+            Write-Output ('solo-ssh-firewall: state is OFF on some networks - other computers may reach ssh port ' + $Port +
+                          ' only while Windows calls the network ' + [string]$rule.Profile + '; turning remote ssh on opens it on every type of network')
         } else {
             Write-Output ('solo-ssh-firewall: state is LOCAL - only this computer may reach ssh port ' + $Port)
         }
@@ -161,8 +181,14 @@ try {
                     -Description ('Inbound TCP for SD Core Solo''s own ssh server (solo-sshd.ps1), which the ' +
                                   'SD Core Solo SSH startup task runs as the Solo owner.') `
                     -Direction Inbound -Protocol TCP -LocalPort $Port `
-                    -Action Allow -Enabled True -RemoteAddress $remote
+                    -Action Allow -Enabled True -RemoteAddress $remote -Profile Any
         Write-Output "solo-ssh-firewall: created $ruleName for port $Port"
+    }
+    elseif ($Open) {
+        # 03 Dec 26 - RELEASE_1.1 437: open is every type of network too, so a rule scoped to fewer profiles is widened.
+        Set-NetFirewallRule -Name $ruleName -LocalPort $Port -Protocol TCP `
+                            -Enabled True -RemoteAddress $remote -Profile Any
+        Write-Output "solo-ssh-firewall: updated $ruleName for port $Port, every type of network"
     }
     else {
         Set-NetFirewallRule -Name $ruleName -LocalPort $Port -Protocol TCP `

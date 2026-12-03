@@ -2,6 +2,13 @@ After WS2.0-0 - SD Core Solo for Windows, in progress
 ----------------------------------------------------
 Changes since WS2.0-0.  NOTHING IN THIS SECTION HAS BEEN RELEASED.
 
+3 Dec 26   REMOTE SSH AND THE REMOTE API ARE OPENED ON EVERY TYPE OF NETWORK.
+
+             What        - Turning remote ssh or remote API access on now also widens a firewall rule that was set to
+                           some types of network only (Private, Public or Domain) to all of them, and the report of who
+                           may connect says when a rule covers some types only.
+             Why         - Remote access is for people elsewhere, and SD Core Solo for Linux has no such limit.
+
 3 Dec 26   TWO BEHAVIOURS NOW MATCH SD CORE SOLO FOR LINUX.
 
              What        - SPOOLER in sd.conf is the print command a job is handed to, with Linux's arguments
