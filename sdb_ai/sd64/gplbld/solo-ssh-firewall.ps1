@@ -51,6 +51,8 @@
 #   445  -Open -Profiles <Domain,Private,Public|Any> keeps the rule to those network types (a reload of a narrowed door,
 #        solo-machine.ps1 -SshProfiles); -Open alone is every type, as before.  -ProfileFile <path> writes the rule's network
 #        types (Any, or e.g. Domain,Private) or 'none', read-only, for the uninstaller's doors.saved.
+#   447  -Open -KeepAddresses (as api-firewall.ps1; Linux's "ufw: narrowed"): only the reload of a KEPT door passes it.  A rule
+#        the administrator narrowed to some addresses keeps exactly those; -Open alone is every address, as before.
 
 param(
     [switch]$Open,
@@ -59,7 +61,8 @@ param(
     [switch]$Show,
     [string]$ScopeFile = '',
     [string]$Profiles = '',      # 03 Dec 26 - RELEASE_1.1 445: with -Open only
-    [string]$ProfileFile = ''    # 03 Dec 26 - RELEASE_1.1 445: read-only, like -ScopeFile
+    [string]$ProfileFile = '',   # 03 Dec 26 - RELEASE_1.1 445: read-only, like -ScopeFile
+    [switch]$KeepAddresses       # 03 Dec 26 - RELEASE_1.1 447: with -Open only; the reload of a kept door
 )
 
 $ErrorActionPreference = 'Stop'
@@ -325,6 +328,10 @@ try {
         Write-Output ('solo-ssh-firewall: -Profiles asks for ' + $profWant)
     }
     $narrow = ($Open -and ($profWant -ne 'Any'))
+    if ($KeepAddresses -and -not $Open) {
+        Write-Output 'solo-ssh-firewall: -KeepAddresses goes with -Open only'
+        exit 2
+    }
 
     $pr = New-Object Security.Principal.WindowsPrincipal(
               [Security.Principal.WindowsIdentity]::GetCurrent())
@@ -354,6 +361,18 @@ try {
     # existing rule is UPDATED, not removed and remade (remaking loses any grouping or profile
     # scoping an administrator applied by hand, and leaves a window with no rule).
     $rule = Get-SshPortRule
+    # 03 Dec 26 - RELEASE_1.1 447: the reload of a kept door keeps an administrator's address narrowing (Linux "ufw: narrowed").
+    $keptAddrs = @()
+    $openAddr = 'Any'
+    if ($KeepAddresses -and ($null -ne $rule) -and (Test-RuleSomeAddrs $rule)) {
+        $keptAddrs = @(($rule | Get-NetFirewallAddressFilter).RemoteAddress)
+        $openAddr = $keptAddrs
+        $remote = $keptAddrs
+        Write-Output ('solo-ssh-firewall: -KeepAddresses: the rule is narrowed to ' + ($keptAddrs -join ',') +
+                      ' and keeps those addresses (no rule for every address is put back)')
+    } elseif ($KeepAddresses) {
+        Write-Output 'solo-ssh-firewall: -KeepAddresses: the rule is not narrowed by address, so open is every address, as -Open'
+    }
     if ($narrow) {
         # 03 Dec 26 - RELEASE_1.1 445: the administrator's narrowed network types, given back by a reload (solo-machine.ps1
         # -SshProfiles from doors.saved).  Made or set at those types in one call, so the rule is never open wider on the way.
@@ -367,7 +386,7 @@ try {
             Write-Output "solo-ssh-firewall: created $ruleName for port $Port, on $profWant networks only"
         } else {
             Set-NetFirewallRule -Name $ruleName -LocalPort $Port -Protocol TCP `
-                                -Enabled True -RemoteAddress Any -Profile $profList
+                                -Enabled True -RemoteAddress $openAddr -Profile $profList
             Write-Output "solo-ssh-firewall: updated $ruleName for port $Port, on $profWant networks only"
         }
     }
@@ -397,12 +416,17 @@ try {
     $addrs   = @($applied | Get-NetFirewallAddressFilter).RemoteAddress
     $isOpen  = Test-RuleOpen $applied
     # 03 Dec 26 - RELEASE_1.1 445: a narrowed -Open reads back as any address, enabled, on exactly the types asked for.
-    if ($narrow) { $readOk = (Test-RuleAddrOpen $applied) -and ((Get-RuleProfileWord $applied) -eq $profWant) }
+    # 03 Dec 26 - RELEASE_1.1 447: a kept address narrowing reads back as exactly those addresses, on the types asked for.
+    if ($keptAddrs.Count -gt 0) {
+        $readOk = (Test-RuleSomeAddrs $applied) -and ((@($addrs | Sort-Object) -join ',') -eq (@($keptAddrs | Sort-Object) -join ',')) -and
+                  ((Get-RuleProfileWord $applied) -eq $profWant)
+    }
+    elseif ($narrow) { $readOk = (Test-RuleAddrOpen $applied) -and ((Get-RuleProfileWord $applied) -eq $profWant) }
     else         { $readOk = ($isOpen -eq [bool]$Open) }
 
     if (($null -eq $applied) -or (-not (Test-RulePortOk $applied)) -or (-not $readOk)) {
         Write-Output ('solo-ssh-firewall: FAILED - the rule does not read back as asked.  Asked for port ' + $Port +
-                      ', ' + $(if ($Open) { 'Any on ' + $profWant } else { $remote }) + '; the rule reads port ' + (Get-RulePort $applied) +
+                      ', ' + $(if ($Open) { ($openAddr -join ',') + ' on ' + $profWant } else { $remote }) + '; the rule reads port ' + (Get-RulePort $applied) +
                       ', ' + ($addrs -join ',') + ' on ' + (Get-RuleProfileWord $applied))
         Write-State $applied
         exit 1
@@ -410,6 +434,7 @@ try {
 
     if ($Open) {
         Write-Output "solo-ssh-firewall: other computers MAY reach Solo's ssh on port $Port"
+        if ($keptAddrs.Count -gt 0) { Write-Output ('solo-ssh-firewall: only from ' + ($keptAddrs -join ',') + ', as the administrator had it') }
         Write-SshBlockWarning   # 03 Dec 26 - RELEASE_1.1 442: reported, never removed
         if ($narrow) { Write-Output ('solo-ssh-firewall: only while Windows calls the network ' + $profWant + ', as the administrator had it') }
     } else {

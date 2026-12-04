@@ -158,7 +158,12 @@ param(
     # administrator (api.profiles= / ssh.profiles=): the network types the open rule keeps (api-firewall.ps1 / solo-ssh-firewall.ps1
     # -Open -Profiles).  Empty: every type, as an install always made it.
     [string]$ApiProfiles = '',
-    [string]$SshProfiles = ''
+    [string]$SshProfiles = '',
+    # 03 Dec 26 - RELEASE_1.1 447, as Linux's "ufw: narrowed": Install only, from a reload of kept doors (sd-solo.iss KeptDoorsUsed,
+    # the control file not answering that door): an open rule the administrator narrowed to some addresses keeps them
+    # (api-firewall.ps1 / solo-ssh-firewall.ps1 -Open -KeepAddresses).  Absent: every address, as an install always made it.
+    [switch]$KeepApiAddresses,
+    [switch]$KeepSshAddresses
 )
 
 $ErrorActionPreference = 'Stop'
@@ -1305,6 +1310,7 @@ try {
         # 03 Dec 26 - RELEASE_1.1 445: a reload's narrowed network types go with -Open (-ApiProfiles; empty is every type).
         $apiOpenArgs = @('-Open')
         if ($ApiProfiles -ne '') { $apiOpenArgs += @('-Profiles', $ApiProfiles) }
+        if ($KeepApiAddresses) { $apiOpenArgs += @('-KeepAddresses') }   # 03 Dec 26 - RELEASE_1.1 447
         if ($Action -eq 'Install' -and $Api -and $ApiNetwork) { $c = Invoke-Shipped 'api-firewall.ps1' $apiOpenArgs }
         elseif ($Action -eq 'Install' -and $Api) { $c = Invoke-Shipped 'api-firewall.ps1' @('-Restrict') }
         elseif ($Action -eq 'Remove' -and $KeepHostKey) {
@@ -1466,6 +1472,7 @@ try {
                 # -Open (-SshProfiles; empty is every type).
                 $sshFwArgs = @($(if ($SshScope -eq 'open') { '-Open' } else { '-Restrict' }))
                 if (($SshScope -eq 'open') -and ($SshProfiles -ne '')) { $sshFwArgs += @('-Profiles', $SshProfiles) }
+                if (($SshScope -eq 'open') -and $KeepSshAddresses) { $sshFwArgs += @('-KeepAddresses') }   # 03 Dec 26 - RELEASE_1.1 447
                 $c = Invoke-Shipped 'solo-ssh-firewall.ps1' $sshFwArgs
                 if ($c -ne 0) { Fail ('solo-ssh-firewall.ps1 exited ' + $c) }
             }

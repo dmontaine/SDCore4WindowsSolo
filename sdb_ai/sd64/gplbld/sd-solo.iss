@@ -2041,6 +2041,10 @@ begin
       wins, and is every type). }
     if KeptDoorsUsed and (not ApiAnswered) and ApiNetworkWanted and (KeptApiProfiles <> '') then
       Extra := Extra + ' -ApiProfiles ' + KeptApiProfiles;
+    { 03 Dec 26 - RELEASE_1.1 447, as Linux's "ufw: narrowed": the reload of an open API keeps the administrator's narrowing by
+      address too (the rule itself stays at Keep, SOLO 96, so its addresses are read from it). }
+    if KeptDoorsUsed and (not ApiAnswered) and ApiNetworkWanted then
+      Extra := Extra + ' -KeepApiAddresses';
     { Solo's ssh is its OWN sshd on port 4251 (SOLO 28), set up only when it is wanted (SOLO 36), from an
       OpenSSH server already installed or from the MSI beside the installer.  Its firewall rule
       (solo-ssh-firewall.ps1) is open to other computers or this-computer-only - the same shape as the
@@ -2058,6 +2062,9 @@ begin
       { 03 Dec 26 - RELEASE_1.1 445: as the API's, for an open ssh the administrator had narrowed. }
       if KeptDoorsUsed and (not SshAnswered) and SshOpenWanted and (KeptSshProfiles <> '') then
         Extra := Extra + ' -SshProfiles ' + KeptSshProfiles;
+      { 03 Dec 26 - RELEASE_1.1 447: and its address narrowing, as the API's. }
+      if KeptDoorsUsed and (not SshAnswered) and SshOpenWanted then
+        Extra := Extra + ' -KeepSshAddresses';
       Extra := Extra + ' -SshIntoSd';
     end
     else

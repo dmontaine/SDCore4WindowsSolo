@@ -83,7 +83,11 @@ def checks(s):
            and "$profWant = Get-ProfileWord $Profiles\n        if ($profWant -eq '') {" in t
            and "[System.IO.File]::WriteAllText($ProfileFile, $word, [System.Text.Encoding]::ASCII)" in t)
         ck("R7 %s 445: a narrowed -Open makes or sets the rule on those types only and reads them back" % k,
-           t.count("-Enabled True -RemoteAddress Any -Profile $profList") == 2 and READBACK in t
+           # 03 Dec 26 - RELEASE_1.1 447: the set of an existing rule takes $openAddr ('Any' unless a kept rule was narrowed by
+           # address; test-nettypes N5 holds that); a new rule is still made at Any
+           t.count("-Enabled True -RemoteAddress Any -Profile $profList") == 1
+           and t.count("-Enabled True -RemoteAddress $openAddr -Profile $profList") == 1
+           and "$openAddr = 'Any'" in t and READBACK in t
            and "$narrow = ($Open -and ($profWant -ne 'Any'))" in t)
 
     t = code(s["ssh"])

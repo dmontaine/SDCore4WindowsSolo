@@ -87,6 +87,9 @@
 #        had narrowed, solo-machine.ps1 -ApiProfiles); -Open alone is every type, as before.  -ProfileFile <path> writes the rule's
 #        network types (Any, or e.g. Domain,Private) or 'none', read-only, for the uninstaller's doors.saved.
 #        -Retarget's adoption of an old rule carries its network types too (it used to make the new rule on every type).
+#   447  -Open -KeepAddresses (as Core; Linux's "ufw: narrowed", installsdcore.sh 2190): only the reload of a KEPT door passes it
+#        (solo-machine.ps1 Install with doors.saved).  A rule the administrator narrowed to some addresses keeps exactly those
+#        addresses; -Open alone (remote.api open, the box at a fresh install) is every address, as before.
 
 param(
     [switch]$Open,
@@ -96,7 +99,8 @@ param(
     [switch]$Retarget,
     [string]$ScopeFile = '',
     [string]$Profiles = '',      # 03 Dec 26 - RELEASE_1.1 445: with -Open only
-    [string]$ProfileFile = ''    # 03 Dec 26 - RELEASE_1.1 445: read-only, like -ScopeFile
+    [string]$ProfileFile = '',   # 03 Dec 26 - RELEASE_1.1 445: read-only, like -ScopeFile
+    [switch]$KeepAddresses       # 03 Dec 26 - RELEASE_1.1 447: with -Open only; the reload of a kept door
 )
 
 $ErrorActionPreference = 'Stop'
@@ -399,6 +403,10 @@ try {
         Write-Output ('api-firewall: -Profiles asks for ' + $profWant)
     }
     $narrow = ($Open -and ($profWant -ne 'Any'))
+    if ($KeepAddresses -and -not $Open) {
+        Write-Output 'api-firewall: -KeepAddresses goes with -Open only'
+        exit 2
+    }
 
     # Elevation is checked only for the modes that change something, so -Show
     # stays usable from an ordinary window - which is where somebody asking
@@ -541,6 +549,18 @@ try {
     # and remade: remaking it would lose any grouping or profile scoping an
     # administrator had applied by hand, and would leave a window with no rule.
     $rule = Get-ApiRule
+    # 03 Dec 26 - RELEASE_1.1 447: the reload of a kept door keeps an administrator's address narrowing (Linux "ufw: narrowed").
+    $keptAddrs = @()
+    $openAddr = 'Any'
+    if ($KeepAddresses -and ($null -ne $rule) -and (Test-RuleSomeAddrs $rule)) {
+        $keptAddrs = @(($rule | Get-NetFirewallAddressFilter).RemoteAddress)
+        $openAddr = $keptAddrs
+        $remote = $keptAddrs
+        Write-Output ('api-firewall: -KeepAddresses: the rule is narrowed to ' + ($keptAddrs -join ',') +
+                      ' and keeps those addresses (no rule for every address is put back)')
+    } elseif ($KeepAddresses) {
+        Write-Output 'api-firewall: -KeepAddresses: the rule is not narrowed by address, so open is every address, as -Open'
+    }
     if ($narrow) {
         # 03 Dec 26 - RELEASE_1.1 445: the administrator's narrowed network types, given back by a reload (solo-machine.ps1
         # -ApiProfiles from doors.saved).  Made or set at those types in one call, so the rule is never open wider on the way.
@@ -554,7 +574,7 @@ try {
             Write-Output "api-firewall: created $ruleName for port $Port, on $profWant networks only"
         } else {
             Set-NetFirewallRule -Name $ruleName -LocalPort $Port -Protocol TCP `
-                                -Enabled True -RemoteAddress Any -Profile $profList
+                                -Enabled True -RemoteAddress $openAddr -Profile $profList
             Write-Output "api-firewall: updated $ruleName for port $Port, on $profWant networks only"
         }
     }
@@ -605,12 +625,17 @@ try {
     $addrs   = @($applied | Get-NetFirewallAddressFilter).RemoteAddress
     $isOpen  = Test-RuleOpen $applied
     # 03 Dec 26 - RELEASE_1.1 445: a narrowed -Open reads back as any address, enabled, on exactly the types asked for.
-    if ($narrow) { $readOk = (Test-RuleAddrOpen $applied) -and ((Get-RuleProfileWord $applied) -eq $profWant) }
+    # 03 Dec 26 - RELEASE_1.1 447: a kept address narrowing reads back as exactly those addresses, on the types asked for.
+    if ($keptAddrs.Count -gt 0) {
+        $readOk = (Test-RuleSomeAddrs $applied) -and ((@($addrs | Sort-Object) -join ',') -eq (@($keptAddrs | Sort-Object) -join ',')) -and
+                  ((Get-RuleProfileWord $applied) -eq $profWant)
+    }
+    elseif ($narrow) { $readOk = (Test-RuleAddrOpen $applied) -and ((Get-RuleProfileWord $applied) -eq $profWant) }
     else         { $readOk = ($isOpen -eq [bool]$Open) }
 
     if (-not $readOk) {
         Write-Output ('api-firewall: FAILED - the rule was NOT changed.  Asked for ' +
-                      $(if ($Open) { 'Any' } else { $remote }) + ' on ' + $(if ($Open) { $profWant } else { 'its network types' }) +
+                      $(if ($Open) { $openAddr -join ',' } else { $remote }) + ' on ' + $(if ($Open) { $profWant } else { 'its network types' }) +
                       ', the rule still reads ' + ($addrs -join ',') + ' on ' + (Get-RuleProfileWord $applied))
         Write-State $applied
         exit 1
@@ -619,6 +644,7 @@ try {
     if ($Open) {
         Write-Output "api-firewall: other computers MAY reach the SD API on port $Port"
         Write-BlockWarning   # 19 Nov 26 - RELEASE_1.1 317: reported, never removed (owner: "warn only")
+        if ($keptAddrs.Count -gt 0) { Write-Output ('api-firewall: only from ' + ($keptAddrs -join ',') + ', as the administrator had it') }
         if ($narrow) { Write-Output ('api-firewall: only while Windows calls the network ' + $profWant + ', as the administrator had it') }
     } else {
         Write-Output "api-firewall: the SD API is reachable FROM THIS MACHINE ONLY"

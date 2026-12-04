@@ -2,6 +2,15 @@ After WS2.0-0 - SD Core Solo for Windows, in progress
 ----------------------------------------------------
 Changes since WS2.0-0.  NOTHING IN THIS SECTION HAS BEEN RELEASED.
 
+3 Dec 26   A FIREWALL RULE YOU NARROWED TO SOME ADDRESSES STAYS NARROWED.
+
+             What        - The API's and ssh's firewall rules, if you limited them to some remote addresses, keep
+                           those addresses when you reinstall and reload kept data.  api-firewall.ps1 -Show and
+                           solo-ssh-firewall.ps1 -Show report such a rule as "ON for some addresses only" and name them.
+             Why         - The narrowing is your choice, and Solo keeps it as it keeps the network types, as SD Core
+                           Solo for Linux does.
+             Does NOT    - Change what remote.api open or remote.ssh open does: either opens the rule to every address.
+
 3 Dec 26   TOOL.REMOTE'S VIEWS TAKE SD CORE'S KEYS: 1 DOORS, 3 SERVERS, 4 CONNECTED, 5 TLS.
 
              What        - The remote access page's views were chosen with 1 to 4 (2 servers, 3 connected, 4 TLS).
