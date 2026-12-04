@@ -2,6 +2,14 @@ After WS2.0-0 - SD Core Solo for Windows, in progress
 ----------------------------------------------------
 Changes since WS2.0-0.  NOTHING IN THIS SECTION HAS BEEN RELEASED.
 
+3 Dec 26   TOOL.REMOTE'S VIEWS TAKE SD CORE'S KEYS: 1 DOORS, 3 SERVERS, 4 CONNECTED, 5 TLS.
+
+             What        - The remote access page's views were chosen with 1 to 4 (2 servers, 3 connected, 4 TLS).
+                           They now use the same digits as SD Core's page; 2 and 6, SD Core's routes and administrator
+                           login views, do nothing in Solo.  The line under the doors and the page's help say so.
+             Why         - The same key should open the same view in both products (owner, 3 Dec 2026).
+             Does NOT    - Change any view's content or what its keys do.
+
 3 Dec 26   REMOTE.API AND REMOTE.SSH SAY WHEN A DOOR IS OPEN ON SOME TYPES OF NETWORK ONLY.
 
              What        - When you have taken some network types off a door's firewall rule (Public, say),

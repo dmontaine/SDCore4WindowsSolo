@@ -5,6 +5,10 @@
 * it and/or modify it under the terms of the GNU General Public License, version 3 or later.
 *
 * START-HISTORY:
+* 03 Dec 26 SD Core Solo - RELEASE_1.1 460, from Linux Solo 92068f2 (S.316 stage 7; owner, 3 Dec 2026: "Match Core's"): the view keys are
+*           Core's digits - 1 doors, 3 servers, 4 connected, 5 TLS - where Solo had numbered them 1 to 4, so 3 opened Connected here and
+*           Servers in Core.  2 and 6 (Core's routes and login views) do nothing here.  Linux's S.336 doors-text fix is not needed: this
+*           text never said the firewall is left alone (the doors helper sets Solo's own rules).
 * 18 Nov 26 SD Core Solo - SOLO 78 (audit P-4455): ssh's local listens on 127.0.0.1 only too (solo-sshd.ps1 ListenAddress), so the doors
 *           view's help and do.door's local line say so for both doors; the firewall rule is the second wall.  The same day: ssh's
 *           local and open also listen on ::1 (Windows' ssh client does not fall back from ::1 for localhost), and the texts say so.
@@ -53,7 +57,7 @@
 *
 *   TOOL.REMOTE      (SDSYS's VOC only; the audience is the administrator, asked of the kernel before anything is read)
 *
-*   SD CORE SOLO: four views, keys 1 to 4 = doors, servers, connected, TLS (the views SD Core numbers 1, 3, 4 and 5; routes is not offered).  The text below is SD
+*   SD CORE SOLO: four views, with Core's keys 1 doors, 3 servers, 4 connected, 5 TLS (routes 2 and login 6 are not offered; owner, 3 Dec 2026, "Match Core's").  The text below is SD
 *   Core for Windows' except for the doors: A and S each ask off, local or open, and after the box give the terminal to REMOTE.API or REMOTE.SSH (gpl.bp/remotedoor),
 *   which asks for the administrator password again and has the doors helper make the change.
 *   A full-screen page, in the toolkit's frame (140 columns by 43 lines at least), of five views, chosen with the keys 1 to 5:
@@ -101,10 +105,10 @@ $include tk.h
    call $tk_keys('add', keys, 'f1', 'help', 'help', '', 1)
    call $tk_keys('add', keys, '1', 'doors', 'doors', '', 1)
    * Solo (12 Nov 26, as Linux Solo): four views.  The routes view (the doors of each user account) is not here: Solo has one account.
-   * The keys are 1 to 4; inside the program the views keep Core's numbers (1 doors, 3 servers, 4 connected, 5 TLS), so the rest of the code is Core's.
-   call $tk_keys('add', keys, '2', 'servers', 'servers', '', 1)
-   call $tk_keys('add', keys, '3', 'connected', 'connected', '', 1)
-   call $tk_keys('add', keys, '4', 'tls', 'tls', '', 1)
+   * The keys are Core's (owner, 3 Dec 2026: "Match Core's"): 1 doors, 3 servers, 4 connected, 5 TLS; 2 and 6 are not keys here.
+   call $tk_keys('add', keys, '3', 'servers', 'servers', '', 1)
+   call $tk_keys('add', keys, '4', 'connected', 'connected', '', 1)
+   call $tk_keys('add', keys, '5', 'tls', 'tls', '', 1)
    call $tk_keys('add', keys, 'a', 'api', 'api', 'Doors', 1)
    call $tk_keys('add', keys, 's', 'ssh', 'ssh', 'Doors', 1)
    call $tk_keys('add', keys, 'x', 'delete', 'delete', 'Servers', 1)
@@ -434,7 +438,7 @@ draw.top:
    screen text s[1, tw] at tx,top.y + 2 width tw
    s = nsrv : ' SDNet server' : (if nsrv = 1 then '' else 's') : ' defined.   ' : nsess : ' session' : (if nsess = 1 then '' else 's') : ' now.'
    screen text s at tx,top.y + 3 width tw
-   screen text '1 doors  2 servers  3 connected  4 TLS   doors: A api, S ssh  servers: X delete, N new' at tx,top.y + 4 width tw
+   screen text '1 doors  3 servers  4 connected  5 TLS   doors: A api, S ssh  servers: X delete, N new' at tx,top.y + 4 width tw
    call $tk_help('mark', mk.x, mk.y, 0, 0)
    return
 
@@ -545,8 +549,8 @@ on.key:
          ci = nrows
          if ci < 1 then ci = 1
          gosub redraw
-      case nm >= '1' and nm <= '4' and len(nm) = 1
-         view = field('1,3,4,5', ',', nm + 0)                 ;* Solo: the keys 1 to 4 are the views Core numbers 1, 3, 4 and 5
+      case nm >= '1' and nm <= '5' and len(nm) = 1 and nm # '2'
+         view = nm + 0                                        ;* Core's view numbers and keys (owner, 3 Dec 2026: "Match Core's"); 2 and 6 are Core's own
          ci = 1 ; ta = 0
          gosub build.rows
          gosub draw.all
