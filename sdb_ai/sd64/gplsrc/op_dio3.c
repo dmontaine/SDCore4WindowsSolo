@@ -17,6 +17,7 @@
  * Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
  * 
  * START-HISTORY:
+ * 05 Dec 26 SD Core Solo - SOLO 98: comment only - global_write_refused() names DELETE's admin-mode exception to ruling 33.
  * 18 Nov 26 Windows port - RELEASE_1.1 338, from Linux S.265 (mail T0730), as SD Core for Windows: call_trigger() loads a trigger not
  *           loaded at open at its first use (not for $voc_cat's own read); dh_file starts NULL.
  * 17 Nov 26 SD Core Solo - four-version audit round 4 (P-1775): op_delete()'s last else is braced, as SD Core does.
@@ -321,6 +322,13 @@ Private bool voc_write_refused(FILE_VAR *fvar) {
    is refused unless the program is $internal (CATALOG, SYNC.GLOBAL.CATALOG and
    the bootstrap check for themselves in BASIC) or the session holds
    USR_GLOBAL (K_GLOBAL_SESSION).  USR_ADMIN is deliberately NOT enough.
+
+   THE ONE EXCEPTION, the owner's, 5 Dec 26 (SOLO 98, "Keep admin deletes";
+   "never global" was offered and declined): DELETE of a program in an
+   admin-mode session also removes that program's GLOBAL catalogue entry
+   (gpl.bp/delete prog.setup is.admin = K$ADMINISTRATOR, and the gcat delete
+   that tests it).  DELETE is $internal, so this gate lets it through; the
+   check is DELETE's own.  SoloDocs GettingStarted 13 and User 20-2 say so.
 
    THE LIMIT, STATED: in Solo the whole tree belongs to the Windows user, so
    this governs what SD will do, not what that user can do to the files from
