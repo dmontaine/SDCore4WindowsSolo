@@ -8,7 +8,7 @@
  "kinds": {
   "basic.clause": {
    "chunks": 33,
-   "sha256": "0f72d76beb1795e67421264de06bdf34847d4a19c695917602a3d2369839f1be"
+   "sha256": "2db6ee9c538c902bb725c7b5544daa7ca3f4589643532147ab457d9ac1a5ec6b"
   },
   "basic.function": {
    "chunks": 230,
@@ -156,7 +156,7 @@
   },
   "reference/basic-statements.md": {
    "chunks": 270,
-   "sha256": "44d5b519cc41bd56192ef76a877b64285b2eae1623b5b7178a306c61734cb00a",
+   "sha256": "9e7408053efd9288091b4eeb9ba594c2223069731137fe223d970352c4663218",
    "words": 6025
   },
   "reference/dictionaries.md": {
