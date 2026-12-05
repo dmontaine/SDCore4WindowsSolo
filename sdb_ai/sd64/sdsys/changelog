@@ -2,6 +2,13 @@ After WS2.0-0 - SD Core Solo for Windows, in progress
 ----------------------------------------------------
 Changes since WS2.0-0.  NOTHING IN THIS SECTION HAS BEEN RELEASED.
 
+5 Dec 26   THE DEBUGGER NO LONGER STOPS WITH "Unassigned variable DBG.THEMED".
+
+             What        - Debugging from the editor (F7) with lines marked, a WATCH whose condition was not met, or a
+                           program whose source could not be found, on a screen that has no alternate screen, ended with
+                           "Unassigned variable DBG.THEMED at line 718 of $debug".  The debugger now goes on as it should
+                           (to the marked line, or on past the WATCH).
+
 3 Dec 26   A FIREWALL RULE YOU NARROWED TO SOME ADDRESSES STAYS NARROWED.
 
              What        - The API's and ssh's firewall rules, if you limited them to some remote addresses, keep

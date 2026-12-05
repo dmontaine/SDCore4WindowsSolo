@@ -18,6 +18,9 @@
 * 
 * 
 * START-HISTORY:
+* 5 Dec 26 SD Core Solo - from Core (RELEASE_1.1 424): dbg.themed is set false at every entry.  It is a local, and exit.debug's theme.out
+*               read it unassigned when an entry left before theme.in: the IDE's silent run-on to its first breakpoint, an unmet WATCH
+*               condition, or a program whose source is not found, on a full-screen terminal with no alternate screen (found in Core's run.in debug, clone 201, round O).
 * 15 Nov 26 SD Core Solo - from Core 11661eb1 (Linux 64561d81, S.230, RELEASE_1.1 286): the unused return.key and var.flags are gone.
 * 11 Nov 26 SD Core Solo - SOLO 56 group 4: SD Core for Windows's debugger, with the one hunk it lacks against Linux (S.98 H1, 28ab9cb5): the
 *               first full-screen paint is paint.layout, not the old fill of three areas.  Message 6712 (F1) is Linux's S.186 text.
@@ -123,6 +126,7 @@ $define GUTTER.W               2       ;* the source's gutter: a mark (* a break
    *   to be shown (after the IDE's hand-over and a conditional WATCH may have sent the program straight on).
    alt.on = @false
    main.on = @false
+   dbg.themed = @false                  ;* 5 Dec 26 (RELEASE_1.1 424): a local; exit.debug's theme.out may come before any theme.in of this entry
    if ibk.mode + 0 = IBK.K.ARMED then debug.initialised = @false     ;* 2 Nov 26 (S.98 H2): CPROC does this before each command; an IDE session never passes through it, and a run-on in the 2nd run of a session ran to the end
    if not(debug.initialised) then gosub initialise
 
