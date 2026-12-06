@@ -17,6 +17,8 @@
  * Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
  * 
  * START-HISTORY:
+ * rev WS2.0-1 06 Dec 26 SD Core Solo for Windows - release string WS2.0-1 (owner, 6 Dec: "prepare 2.0-1"; Linux
+ *            LS2.0-1 d796073).  Segment numerics unchanged.
  * rev WS2.0-0 10 Nov 26 SD Core Solo for Windows - release string WS2.0-0 (owner, 10 Nov, relayed by Linux mail T1000:
  *            both Windows products are 2.0-0 from now on, in their own stamp scheme).  Segment numerics unchanged.
  * rev WS1.2-0 26 Oct 26 SD Core Solo for Windows - release string WS1.2-0 (owner's
@@ -57,7 +59,7 @@
 #define MAJOR_REV      1
 #define MINOR_REV      0
 #define BUILD          2
-#define SD_REV_STAMP   "WS2.0-0"
+#define SD_REV_STAMP   "WS2.0-1"
 
 #define SD_COPYRIGHT_YEAR "2007"
 

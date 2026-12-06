@@ -58,8 +58,10 @@
   #define Stage "..\..\stage"
 #endif
 #ifndef AppVer
-  #define AppVer "WS2.0-0"
+  #define AppVer "WS2.0-1"
 #endif
+; 06 Dec 26 - AppVer WS2.0-0 -> WS2.0-1, the 2.0-1 release (owner, 6 Dec: "prepare 2.0-1"); the kernel and BASIC stamps and
+; $release move with it.  AppId is unchanged, so WS2.0-0 -> WS2.0-1 is a recognised upgrade.
 ; 28 Sep 26 - ruling 37: "SD Core Solo for Windows", WS1.1-0.  AppId below is
 ; unchanged, so an S1.1-0 install is still recognised and upgraded.
 ; 29 Sep 26 - first release is WS1.1-1 (no 1.1-0 was released), owner's ruling.
