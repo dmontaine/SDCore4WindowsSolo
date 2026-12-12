@@ -17,6 +17,8 @@
  * Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
  * 
  * START-HISTORY:
+ * 11 Dec 26 SD Core Solo - RELEASE_1.1 469 (as SD Core for Windows): a phantom calls phantom_leave_console() (win32vt.c) right after
+ *               comlin(): it leaves the console of the window PHANTOM was typed in.
  * 22 Nov 26 SD Core Solo - sd-solo --version is "SD Core Solo for Windows Version <stamp>" and the start-up log line names the product
  *           (owner: no "String Database" where a user sees it; then, through Linux mail T1030: no "(sd-solo)", no "64 Bit").
  * 18 Nov 26 SD Core Solo - four-version audit round 3 (P-1228, P-5452, P-7377): the one-SD-per-session guard says "type exit", lower case,
@@ -237,6 +239,13 @@ int main(int argc, char *argv[]) {
     clean_stop();
     return status; /* TODO: add a custom return value for this failure. */
   }
+
+  /* 11 Dec 26 SD Core Solo - RELEASE_1.1 469 (as SD Core for Windows): a phantom leaves the console of the window PHANTOM was typed
+     in, HERE, in the phantom itself, before the shared segment is bound or anything uses the terminal (win32vt.c
+     phantom_leave_console()).  Done in op_phantom()'s child before the exec it did not hold: MEASURED on Core, the MSYS2 runtime
+     attaches the exec'd process to the console again. */
+  if (is_phantom)
+    phantom_leave_console();
 
   /* 12 Nov 26 SD Core Solo - RELEASE_1.1 245 (owner: "on windows we treat sd as though it was a windows app, it always opens it's own
      window which it controls").  An interactive console session - no command on the line, not a phantom, the bootstrap or a

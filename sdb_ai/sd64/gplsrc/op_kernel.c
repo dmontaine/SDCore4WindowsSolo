@@ -17,8 +17,8 @@
  * Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
  * 
  * START-HISTORY:
- * 11 Dec 26 SD Core Solo - RELEASE_1.1 469 (as SD Core for Windows): op_phantom()'s child calls phantom_leave_console() (win32vt.c): a
- *               phantom typed at a terminal no longer keeps the session's window, which OS.EXECUTE's PowerShell then sat on.
+ * 11 Dec 26 SD Core Solo - RELEASE_1.1 469 (as SD Core for Windows): op_phantom()'s child says why it does not leave the console
+ *               itself (the exec undoes it); the phantom does, in sd.c (phantom_leave_console(), win32vt.c).
  * 18 Nov 26 SD Core Solo - four-version audit round 3: op_login() discards both arguments unread, as Linux S.18 and SD Core for Windows
  *               (P-3088..P-3090: the password was copied to the stack and never wiped); the K_OS_ADMINISTRATOR case is gone with the key
  *               (P-6161, P-5876).
@@ -1573,7 +1573,8 @@ void op_phantom() {
     if (daemon(1, 1) != 0)
       log_message("phantom: daemon() failed; the phantom runs without detaching");
     release_pipe_fds(); /* 15 Nov 26 SD Core Solo - S.241 (Core 9927feaf, Linux Solo 8ee65fe): a session run through a pipe must not hand that pipe to its phantom */
-    phantom_leave_console(); /* 11 Dec 26 RELEASE_1.1 469: nor its window - a terminal on 0-2 and the console itself (win32vt.c) */
+    /* 11 Dec 26 RELEASE_1.1 469: NOT HERE - the phantom leaves the window's console itself, in sd.c after comlin().  Measured: a
+       FreeConsole() here is undone, because the MSYS2 runtime attaches the exec'd process to the console again. */
 
     /* 06 Oct 26 SD Core Solo - SOLO 26 / multi-user RELEASE_1.1 119.  THIS BUILT
        "<sysdir>/bin/sd", WHICH HOLDS NO EXECUTABLE IN AN INSTALL (the programs are in
