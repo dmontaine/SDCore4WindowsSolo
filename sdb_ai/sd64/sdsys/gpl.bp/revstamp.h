@@ -17,6 +17,8 @@
 * Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
 * 
 * START-HISTORY:
+* rev WS2.0-2 11 Dec 26 SD Core Solo for Windows - release string WS2.0-2, a Windows-only bug-fix release (owner, 11 Dec;
+*            RELEASE_1.1 469).  Segment numerics unchanged.
 * rev WS2.0-1 06 Dec 26 SD Core Solo for Windows - release string WS2.0-1 (owner, 6 Dec: "prepare 2.0-1"; Linux
 *            LS2.0-1 d796073).  Segment numerics unchanged.
 * rev WS2.0-0 10 Nov 26 SD Core Solo for Windows - release string WS2.0-0 (owner, 10 Nov, relayed by Linux mail T1000:
@@ -53,7 +55,7 @@
 $define MAJOR.REV      1
 $define MINOR.REV      0
 $define BUILD          2
-$define SD.REV.STAMP   "WS2.0-1"
+$define SD.REV.STAMP   "WS2.0-2"
 
 $define SD.COPYRIGHT.YEAR "2007"
 
